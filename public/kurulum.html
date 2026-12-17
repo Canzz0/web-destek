@@ -82,6 +82,8 @@
     <div id="secret" class="secret"></div>
     <p class="warn" style="margin:0">Bu anahtar sadece şimdi gösterilir. Personel programınızın backend'inde <b>WEB_DESTEK_SECRET</b> ortam değişkeni olarak saklayın. Tarayıcıya veya ön yüz koduna asla koymayın.</p>
     <button type="button" id="copySecret">Anahtarı kopyala</button>
+    <p style="margin:0">Entegrasyonu yazmadan önce panoyu görmek isterseniz, bir saat geçerli bir deneme oturumuyla açabilirsiniz:</p>
+    <button type="button" id="tryBoard">Panoyu şimdi dene</button>
   </div>
 
   <div id="guide" class="hidden">
@@ -105,84 +107,77 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
     <textarea class="snip" data-title="Angular: src/index.html, &lt;/body&gt; etiketinden hemen önce (angular.json içindeki scripts'e eklemeyin)" hidden><script src="{{URL}}/client.js"></script></textarea>
 
-    <h2>2. Personel programınızda token alın</h2>
-    <p>Personel sizin programınıza kendi kullanıcı adı ve şifresiyle girer. Backend'iniz, giriş yapmış personel için destek sunucusundan 8 saat geçerli bir token alır. Bu istek <b>sadece backend'den</b> yapılmalı. Personel ilk token'ında panodaki personel listesine eklenir; <code>name</code> panoda görünen adıdır. Kısa süreli erişim için (örneğin yazılım sağlayıcınızın destek ekibine) <code>expiresIn</code> ile saniye cinsinden daha kısa bir süre verebilirsiniz.</p>
+    <h2>2. Personel için token üretin (backend'inizde)</h2>
+    <p>Personel sizin programınıza kendi kullanıcı adı ve şifresiyle girer. Backend'iniz, giriş yapmış personel için gizli anahtarla imzalı bir token (JWT, HS256) üretir; bunun için destek sunucusuna istek atmanız gerekmez. Her dilin hazır JWT kütüphanesi işinizi görür. Token'da <code>staff</code> (personelin değişmeyen kimliği), <code>name</code> (panoda görünen adı, isteğe bağlı) ve en fazla 8 saat sonrası bir <code>exp</code> olmalı. Personel token'ıyla ilk girdiğinde panodaki personel listesine eklenir. Bu kod <b>sadece backend'de</b> çalışmalı, gizli anahtar tarayıcıya gitmemeli.</p>
 
-    <textarea class="snip" data-title="curl (deneme için)" hidden>curl -X POST {{URL}}/api/staff-token \
-  -H "Content-Type: application/json" \
-  -d "{\"secret\":\"$WEB_DESTEK_SECRET\",\"staff\":\"ayse.yilmaz\",\"name\":\"Ayşe Yılmaz\"}"</textarea>
+    <textarea class="snip" data-title="Node.js (npm i jsonwebtoken)" hidden>const jwt = require('jsonwebtoken');
 
-    <textarea class="snip" data-title="Node.js" hidden>async function webDestekToken(staff) {
-  const res = await fetch('{{URL}}/api/staff-token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ secret: process.env.WEB_DESTEK_SECRET, staff }),
-  });
-  if (!res.ok) throw new Error('Web Destek token alınamadı');
-  return (await res.json()).token;
+function webDestekToken(personel) {
+  return jwt.sign(
+    { staff: personel.kullaniciAdi, name: personel.adSoyad },
+    process.env.WEB_DESTEK_SECRET,
+    { expiresIn: '8h' },
+  );
 }</textarea>
 
-    <textarea class="snip" data-title="PHP" hidden>function webDestekToken(string $staff): string {
-    $ch = curl_init('{{URL}}/api/staff-token');
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode(['secret' => getenv('WEB_DESTEK_SECRET'), 'staff' => $staff]),
-    ]);
-    $data = json_decode(curl_exec($ch), true);
-    curl_close($ch);
-    return $data['token'];
+    <textarea class="snip" data-title="PHP (composer require firebase/php-jwt)" hidden>use Firebase\JWT\JWT;
+
+function webDestekToken($personel): string {
+    return JWT::encode([
+        'staff' => $personel->kullaniciAdi,
+        'name' => $personel->adSoyad,
+        'exp' => time() + 8 * 3600,
+    ], getenv('WEB_DESTEK_SECRET'), 'HS256');
 }</textarea>
 
-    <textarea class="snip" data-title=".NET (C#)" hidden>static async Task<string> WebDestekToken(HttpClient http, string staff)
+    <textarea class="snip" data-title=".NET (C#, System.IdentityModel.Tokens.Jwt paketi)" hidden>using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using Microsoft.IdentityModel.Tokens;
+
+static string WebDestekToken(string kullaniciAdi, string adSoyad)
 {
-    var res = await http.PostAsJsonAsync("{{URL}}/api/staff-token", new
-    {
-        secret = Environment.GetEnvironmentVariable("WEB_DESTEK_SECRET"),
-        staff
-    });
-    res.EnsureSuccessStatusCode();
-    var data = await res.Content.ReadFromJsonAsync<JsonElement>();
-    return data.GetProperty("token").GetString()!;
+    var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Environment.GetEnvironmentVariable("WEB_DESTEK_SECRET")!));
+    var token = new JwtSecurityToken(
+        claims: new[] { new Claim("staff", kullaniciAdi), new Claim("name", adSoyad) },
+        expires: DateTime.UtcNow.AddHours(8),
+        signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+    return new JwtSecurityTokenHandler().WriteToken(token);
 }</textarea>
+
+    <p>JWT kütüphanesi kullanamıyorsanız eski yöntem de çalışır: backend'iniz <code>POST /api/staff-token</code> adresine <code>{"secret", "staff", "name"}</code> gönderir ve dönen <code>token</code>'ı kullanır. Bu token'lar sunucu yeniden başlayınca geçersiz olur. İsteğe bağlı <code>expiresIn</code> (saniye) ile daha kısa süreli token alınabilir, örneğin yazılım sağlayıcınızın destek ekibine geçici erişim için.</p>
 
     <h2>3. Panoyu personel programınızda gösterin</h2>
-    <p>Pano, personelin göreceği sayfada bir kutu içinde açılır. İş kartları, oturum geçmişi ve personel listesi buradadır; personel karttan ya da <b>Kodla bağlan</b> ile müşterinin ekranına geçer. Sadece canlı destek ekranını göstermek isterseniz <code>data-view="pano"</code> yazmayın (iframe örneklerinde <code>pano.html</code> yerine <code>panel.html</code>). İsterseniz hızlı sayfa butonları ekleyebilirsiniz: <code>data-links='{"Faturalar":"/faturalar"}'</code></p>
+    <p>Pano, personelin göreceği sayfada bir kutu içinde açılır. İş kartları, oturum geçmişi ve personel listesi buradadır; personel karttan ya da <b>Kodla bağlan</b> ile müşterinin ekranına geçer. Ayarlar (hepsi isteğe bağlı):</p>
+    <ul>
+      <li><code>data-lang</code>: <code>tr</code> veya <code>en</code></li>
+      <li><code>data-theme</code>: <code>dark</code> (varsayılan), <code>light</code> veya <code>auto</code> (personelin sistem ayarını izler)</li>
+      <li><code>data-accent</code>: ana renk, örneğin <code>#2563eb</code></li>
+      <li><code>data-height</code>: verilmezse kutu içeriğin yüksekliğine göre kendiliğinden ayarlanır</li>
+      <li><code>data-links</code>: canlı destekte hızlı sayfa butonları, örneğin <code>{"Faturalar":"/faturalar"}</code></li>
+      <li><code>data-view</code>: <code>pano</code>; yazılmazsa sadece canlı destek ekranı açılır</li>
+    </ul>
+    <p>Aynı <code>data-lang</code>, <code>data-theme</code> ve <code>data-accent</code> ayarları 1. adımdaki <code>client.js</code> etiketinde de çalışır (müşterinin gördüğü <b>Destek al</b> kutusu).</p>
 
-    <textarea class="snip" data-title="HTML (sunucuda üretilen sayfalar: PHP, .NET MVC…)" hidden><script src="{{URL}}/panel.js" data-view="pano" data-token="<?= webDestekToken($personel->kullaniciAdi) ?>"></script></textarea>
+    <textarea class="snip" data-title="HTML (sunucuda üretilen sayfalar: PHP, .NET MVC…)" hidden><script src="{{URL}}/panel.js" data-view="pano" data-lang="tr" data-theme="light" data-accent="#2563eb"
+  data-token="<?= webDestekToken($personel) ?>"></script></textarea>
 
-    <textarea class="snip" data-title="Next.js: sadece personelin görebildiği bir sayfa (Server Component)" hidden>export default async function DestekPage() {
-  const res = await fetch('{{URL}}/api/staff-token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ secret: process.env.WEB_DESTEK_SECRET, staff: 'ayse.yilmaz' }),
-    cache: 'no-store',
-  });
-  const { token } = await res.json();
-  return <iframe src={`{{URL}}/pano.html#token=${token}`} style={{ width: '100%', height: 720, border: 0 }} />;
+    <textarea class="snip" data-title="Next.js: sadece personelin görebildiği bir sayfa (Server Component)" hidden>import jwt from 'jsonwebtoken';
+
+export default async function DestekPage() {
+  const personel = await girisYapmisPersonel(); // kendi oturum kontrolünüz
+  const token = jwt.sign({ staff: personel.kullaniciAdi, name: personel.adSoyad }, process.env.WEB_DESTEK_SECRET!, { expiresIn: '8h' });
+  return <iframe src={`{{URL}}/pano.html#token=${token}&lang=tr&theme=light`} style={{ width: '100%', height: 720, border: 0 }} />;
 }</textarea>
 
-    <textarea class="snip" data-title="Angular: token'ı kendi backend'inizdeki bir uç noktadan alın (2. adımdaki fonksiyonu çağıran)" hidden>import { Component } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+    <textarea class="snip" data-title="Angular, React, Vue: backend'inizde token döndüren bir uç nokta yazın, sonra iframe'i gösterin" hidden>// Backend (örnek Express): sadece giriş yapmış personele açık
+app.post('/api/destek-token', personelGirisiGerekli, (req, res) => {
+  res.json({ token: webDestekToken(req.personel) });
+});
 
-@Component({
-  selector: 'app-destek',
-  standalone: true,
-  template: `@if (url) { <iframe [src]="url" style="width:100%;height:720px;border:0"></iframe> }`,
-})
-export class DestekComponent {
-  url?: SafeResourceUrl;
-
-  constructor(http: HttpClient, sanitizer: DomSanitizer) {
-    http.post<{ token: string }>('/api/destek-token', {}).subscribe(({ token }) => {
-      this.url = sanitizer.bypassSecurityTrustResourceUrl(`{{URL}}/pano.html#token=${token}`);
-    });
-  }
-}</textarea>
-
-    <textarea class="snip" data-title="React / Vue / diğerleri: token'ı backend'inizden alıp bu iframe'i gösterin" hidden><iframe src="{{URL}}/pano.html#token=TOKEN" style="width:100%;height:720px;border:0"></iframe></textarea>
+// Ön yüz
+const { token } = await (await fetch('/api/destek-token', { method: 'POST' })).json();
+iframe.src = `{{URL}}/pano.html#token=${token}&lang=tr&theme=light`;</textarea>
 
     <h2>4. Hataları karta dönüştürün (isteğe bağlı)</h2>
     <p>Backend'iniz yakaladığı hataları bu uca gönderirse panoda <b>Yeni</b> sütununda kart açılır. Aynı hata tek kartta toplanır ve sayacı artar; çözülmüş bir hata tekrar gelirse kart yeniden açılır. Hangi hataların aynı sayılacağını <code>fingerprint</code> ile siz belirleyebilirsiniz; vermezseniz başlıktan üretilir. <code>kind</code>: <code>hata</code> (varsayılan) veya <code>talep</code>. <code>details</code> serbest bir JSON nesnesidir. Bu istek de <b>sadece backend'den</b> yapılmalı.</p>
@@ -293,6 +288,7 @@ export class DestekComponent {
     $('intro').textContent = `İzin verilen siteler: ${data.allowedOrigins.join(', ')}. Aşağıdaki adımlarla entegrasyonu tamamlayın.`;
     $('secret').textContent = data.staffSecret;
     $('copySecret').onclick = e => copy(data.staffSecret, e.target);
+    $('tryBoard').onclick = () => window.open(`/pano.html#token=${data.trialToken}`, '_blank');
     $('secretBox').classList.remove('hidden');
     showGuide();
   });

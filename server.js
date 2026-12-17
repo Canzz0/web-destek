@@ -80,9 +80,36 @@ function sendJson(res, status, data) {
 }
 
 // Panel pages send the token in the Authorization header or the request body. Returns { staff, token } or null.
-function staffOf(req, body) {
+// The token is either one from /api/staff-token or a JWT the company's backend signed with the staff secret.
+async function staffOf(req, body) {
   const token = req.headers.authorization?.replace(/^Bearer /, '') || body?.token;
-  return isValidStaffToken(token) ? { staff: staffTokens.get(token).staff, token } : null;
+  if (!isValidStaffToken(token) && !(await acceptSignedToken(token))) return null;
+  return { staff: staffTokens.get(token).staff, token };
+}
+
+// HS256 JWT: { staff, name?, exp }. Valid for at most 8 hours, like tokens from /api/staff-token.
+function verifyJwt(token, secret) {
+  const [header, payload, signature] = String(token || '').split('.');
+  if (!signature) return null;
+  const expected = crypto.createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');
+  if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
+  try {
+    if (JSON.parse(Buffer.from(header, 'base64url')).alg !== 'HS256') return null;
+    return JSON.parse(Buffer.from(payload, 'base64url'));
+  } catch {
+    return null;
+  }
+}
+
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+async function acceptSignedToken(token) {
+  const claims = config && verifyJwt(token, config.staffSecret);
+  const expiresAt = claims?.exp * 1000;
+  if (!claims?.staff || !(expiresAt > Date.now()) || expiresAt > Date.now() + STAFF_TOKEN_TTL_MS + CLOCK_SKEW_MS) return false;
+  await board.upsertStaff(String(claims.staff), claims.name && String(claims.name));
+  staffTokens.set(token, { staff: String(claims.staff), expiresAt });
+  return true;
 }
 
 function readBody(req) {
@@ -112,6 +139,13 @@ function isAllowedOrigin(origin, host) {
     return false;
   }
   return !config?.allowedOrigins.length || config.allowedOrigins.includes(origin);
+}
+
+async function issueStaffToken(staff, name, ttl) {
+  const token = crypto.randomBytes(24).toString('hex');
+  await board.upsertStaff(staff, name);
+  staffTokens.set(token, { staff, expiresAt: Date.now() + ttl });
+  return token;
 }
 
 function isValidStaffToken(token) {
@@ -155,7 +189,7 @@ function serveStatic(req, res) {
 // Panel routes answer 401 unless the request carries a valid staff token.
 const staffRoute = handler => async (req, res, params, id) => {
   const body = ['POST', 'PATCH'].includes(req.method) ? await readBody(req) : {};
-  const auth = staffOf(req, body);
+  const auth = await staffOf(req, body);
   if (!auth) return sendJson(res, 401, { error: 'Oturum süresi doldu, paneli yenileyin' });
   return handler({ res, params, id, body, ...auth });
 };
@@ -198,7 +232,9 @@ const routes = {
       fs.unlinkSync(CONFIG_FILE);
       throw err;
     }
-    sendJson(res, 200, { staffSecret: config.staffSecret, allowedOrigins: config.allowedOrigins });
+    // Lets whoever finished the setup open the board right away, before writing any integration.
+    const trialToken = await issueStaffToken('kurulum', 'Kurulum (deneme)', 60 * 60 * 1000);
+    sendJson(res, 200, { staffSecret: config.staffSecret, allowedOrigins: config.allowedOrigins, trialToken });
   },
 
   // Visitor asks for a new support code.
@@ -216,10 +252,7 @@ const routes = {
     if (secret !== config.staffSecret) return sendJson(res, 401, { error: 'unauthorized' });
     if (!staff) return sendJson(res, 400, { error: 'staff gerekli' });
     const ttl = Math.min(STAFF_TOKEN_TTL_MS, (Number(expiresIn) || Infinity) * 1000);
-    const token = crypto.randomBytes(24).toString('hex');
-    staffTokens.set(token, { staff: String(staff), expiresAt: Date.now() + ttl });
-    await board.upsertStaff(String(staff), name && String(name));
-    sendJson(res, 200, { token, expiresIn: Math.round(ttl / 1000) });
+    sendJson(res, 200, { token: await issueStaffToken(String(staff), name && String(name), ttl), expiresIn: Math.round(ttl / 1000) });
   },
 
   // Staff enters the code, optionally from a card. Each code can be joined only once.
@@ -247,7 +280,7 @@ const routes = {
       if (body.secret !== config.staffSecret) return sendJson(res, 401, { error: 'unauthorized' });
       return sendJson(res, 200, await board.ingest(body));
     }
-    const auth = staffOf(req, body);
+    const auth = await staffOf(req, body);
     if (!auth) return sendJson(res, 401, { error: 'Oturum süresi doldu, paneli yenileyin' });
     const { title, description, customerInfo, kind } = body;
     sendJson(res, 200, await board.create({ title, description, customerInfo, kind, createdBy: auth.staff }));

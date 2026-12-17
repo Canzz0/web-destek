@@ -89,9 +89,10 @@ Destek paneli (firmanın yönetim paneli içinde panel.js → panel.html + rrweb
 | `sessions.js` | Oturum kaydı: süren oturumun adımları `data/oturumlar` altında JSON Lines dosyasına yazılır, bitince depoya gider ve veritabanına tek satır yazılır. |
 | `storage.js` | Detay dosyalarının deposu: S3 uyumlu (AWS, R2, MinIO) ya da yerel disk; okuma süreli bağlantıyla. |
 | `public/pano.html` | İş takip panosu: kartlar, kart detayı, oturumlar ve personel sekmeleri. |
+| `public/ui.js`, `public/ui.css` | Pano ve canlı destek ekranının ortak dil (TR/EN sözlüğü, `t()`), tema (açık/koyu, ana renk) ve iframe yüksekliği bildirimi. Ayarlar URL hash'inden gelir. |
 | `test/` | `npm test` (Node'un kendi test aracı). Gerçek veritabanına karşı çalışır: `TEST_DB=postgres|mysql|mssql`, bağlantı `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`. `S3_ENDPOINT` ve `S3_BUCKET` verilirse S3 testi de çalışır. |
 | `public/client.js` | Firmanın sitesine eklenen script. Widget, kod alma, izin, rrweb kaydı, komutları uygulama, sayfa değişiminde oturumu sürdürme. |
-| `public/panel.js` | Firmanın yönetim paneline eklenen script. Panoyu (`data-view="pano"`) ya da sadece destek panelini iframe olarak gömer, token'ı URL hash'iyle geçirir (sunucuya gitmez). |
+| `public/panel.js` | Firmanın yönetim paneline eklenen script. Panoyu (`data-view="pano"`) ya da sadece destek panelini iframe olarak gömer; token'ı ve `data-lang`, `data-theme`, `data-accent` ayarlarını URL hash'iyle geçirir (sunucuya gitmez). `data-height` yoksa iframe'i sayfanın yüksekliğine göre ayarlar. |
 | `public/panel.html` | Destek paneli. Kod girişi, canlı görüntü, uzaktan kontrol, hızlı sayfa geçişleri. |
 | `public/kurulum.html` | İlk kurulum sihirbazı ve entegrasyon rehberi (sunucunun ana adresi). |
 | `Dockerfile` | İki aşamalı derleme: kod esbuild ile tek dosyaya paketlenip küçültülür, imajda sadece `server.js` (veritabanı sürücüleri dahil), `public/` ve rrweb dosyaları kalır. |
@@ -113,7 +114,7 @@ Sürücü boyutu: üç veritabanı sürücüsü de esbuild paketinin içindedir 
 |---|---|---|
 | `POST /api/session` | Müşteri | Yeni kod ve gizli `key` döner: `{ code, key }` |
 | `GET /api/setup`, `POST /api/setup` | Kurulum sihirbazı | Durum; ilk kurulum (`code`, `allowedOrigins`, `db`, `storage`). |
-| `POST /api/staff-token` | Firmanın backend'i | `{ secret, staff, name?, expiresIn? }` → `{ token, expiresIn }`. Token en fazla 8 saat geçerli. Personeli `staff` tablosuna ekler/günceller. Tarayıcıdan çağrılmamalı. |
+| `POST /api/staff-token` | Firmanın backend'i | Eski yöntem: `{ secret, staff, name?, expiresIn? }` → `{ token, expiresIn }`. Token en fazla 8 saat geçerli, bellekte tutulur. Personeli `staff` tablosuna ekler/günceller. Tarayıcıdan çağrılmamalı. Önerilen yöntem: firmanın backend'i token'ı kendisi JWT olarak (HS256, anahtar `STAFF_SECRET`) imzalar: `{ staff, name?, exp }`, `exp` en fazla 8 saat sonrası. Sunucu imzayı doğrular, personeli ilk kullanımda kaydeder; yeniden başlatmadan etkilenmez. |
 | `POST /api/join` | Personel | `{ code, token, cardId? }`. Kod tek kullanımlıktır. Oturum bu token'a bağlanır, başka personel aynı oturuma giremez. `cardId` verilirse oturum o karta kaydedilir. |
 | `GET /api/board` | Personel | Açık kartlar, son 30 günde çözülenler, personel listesi ve `me`. |
 | `POST /api/cards` | Personel / firmanın backend'i | Token ile: `{ title, description?, customerInfo?, kind? }` kart açar. `secret` ile: `{ title, message?, kind?, source?, fingerprint?, details?, customer? }` → `{ id, created, occurrenceCount }`; aynı fingerprint tek kartta sayılır, çözülmüş kart yeniden açılır. |
@@ -226,7 +227,7 @@ Okumak için: panodaki **Oturumlar** sekmesinde ya da kartta **Detay**.
 ## Bilinen eksikler (demo kapsamı dışı)
 
 - Canlı oturumlar bellekte tutuluyor, sunucu yeniden başlarsa düşer (kaydı `yarim` olarak kalır).
-- Personel token'ları da bellekte tutuluyor, sunucu yeniden başlarsa panelin yenilenmesi gerekir.
+- `/api/staff-token` ile alınan personel token'ları bellekte tutuluyor, sunucu yeniden başlarsa panelin yenilenmesi gerekir. JWT token'lar bundan etkilenmez.
 - `panel.html` her siteye iframe olarak gömülebilir (`frame-ancestors` kısıtı yok). Token olmadan çalışmadığı için risk düşük.
 - Sadece sayfanın ana kaydırması aktarılıyor. Sayfa içindeki ayrı kaydırılan alanlar aktarılmıyor.
 - Bağlantı bilgisi müşteri tarafında `sessionStorage`'da tutuluyor. Girişte tarayıcı hafızasını temizleyen siteler veya farklı alt alan adına yönlendirme olursa oturum kopar.

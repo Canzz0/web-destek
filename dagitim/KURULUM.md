@@ -152,15 +152,68 @@ Sayfa yenilenmeden çalışan sitelerde (Next.js, Angular, React, Vue) sayfa ge�
 
 ## 4. Personel programınıza panoyu ekleyin
 
-Personeliniz kendi programınıza kendi kullanıcı adı ve şifresiyle giriş yapar. Web Destek için ayrı bir şifre yoktur. Bunun yerine backend'iniz, giriş yapmış personel için destek sunucusundan 8 saat geçerli bir **token** alır ve panoyu bu token ile açar. Panoya kimin gireceğine sizin sisteminiz karar verir: token'ı olmayan hiçbir istek kabul edilmez.
+Personeliniz kendi programınıza kendi kullanıcı adı ve şifresiyle giriş yapar. Web Destek için ayrı bir şifre yoktur. Bunun yerine backend'iniz, giriş yapmış personel için gizli anahtarla imzalı bir **token** üretir ve panoyu bu token ile açar. Panoya kimin gireceğine sizin sisteminiz karar verir: geçerli token'ı olmayan hiçbir istek kabul edilmez.
 
-### 4a. Token alın (sadece backend'de)
+> Entegrasyonu yazmadan önce panoyu görmek isterseniz sihirbazın sonundaki **Panoyu şimdi dene** düğmesini kullanın. Bir saat geçerli bir deneme oturumu açar.
+
+### 4a. Token üretin (backend'inizde)
+
+Token bir JWT'dir (HS256), gizli anahtarınızla imzalanır. Destek sunucusuna istek atmanız gerekmez; her dilin hazır JWT kütüphanesi işinizi görür. İçinde şunlar olur:
 
 - `staff`: personelin değişmeyen kimliği (kullanıcı adı veya id). Kayıtlarda "kim bağlandı" olarak görünür.
-- `name` (isteğe bağlı): panoda görünen adı. Personel ilk token'ında panodaki personel listesine eklenir ve kartlar ona atanabilir.
-- `expiresIn` (isteğe bağlı): token'ın saniye cinsinden süresi, en fazla 8 saat. Örneğin yazılım sağlayıcınızın destek ekibine geçici erişim verirken `3600` yazın.
+- `name` (isteğe bağlı): panoda görünen adı. Personel token'ıyla ilk girdiğinde panodaki personel listesine eklenir ve kartlar ona atanabilir.
+- `exp`: bitiş zamanı, en fazla 8 saat sonrası. Yazılım sağlayıcınızın destek ekibine geçici erişim verirken daha kısa bir süre verin.
 
-**curl** (deneme için):
+Bu kod **sadece backend'de** çalışmalı; gizli anahtar tarayıcıya gitmemeli.
+
+**Node.js** (`npm i jsonwebtoken`)
+
+```js
+const jwt = require('jsonwebtoken');
+
+function webDestekToken(personel) {
+  return jwt.sign(
+    { staff: personel.kullaniciAdi, name: personel.adSoyad },
+    process.env.WEB_DESTEK_SECRET,
+    { expiresIn: '8h' },
+  );
+}
+```
+
+**PHP** (`composer require firebase/php-jwt`)
+
+```php
+use Firebase\JWT\JWT;
+
+function webDestekToken($personel): string {
+    return JWT::encode([
+        'staff' => $personel->kullaniciAdi,
+        'name' => $personel->adSoyad,
+        'exp' => time() + 8 * 3600,
+    ], getenv('WEB_DESTEK_SECRET'), 'HS256');
+}
+```
+
+**.NET (C#)** (`System.IdentityModel.Tokens.Jwt` paketi)
+
+```csharp
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using Microsoft.IdentityModel.Tokens;
+
+static string WebDestekToken(string kullaniciAdi, string adSoyad)
+{
+    var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Environment.GetEnvironmentVariable("WEB_DESTEK_SECRET")!));
+    var token = new JwtSecurityToken(
+        claims: new[] { new Claim("staff", kullaniciAdi), new Claim("name", adSoyad) },
+        expires: DateTime.UtcNow.AddHours(8),
+        signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+    return new JwtSecurityTokenHandler().WriteToken(token);
+}
+```
+
+**JWT kütüphanesi kullanamıyorsanız** eski yöntem de çalışır: backend'iniz token'ı destek sunucusundan ister. Bu token'lar sunucu yeniden başlayınca geçersiz olur ve personelin sayfayı yenilemesi gerekir. `expiresIn` (saniye) ile daha kısa süreli token alınabilir.
 
 ```bash
 curl -X POST https://destek.firmaniz.com/api/staff-token \
@@ -169,53 +222,6 @@ curl -X POST https://destek.firmaniz.com/api/staff-token \
 ```
 
 Cevap: `{"token":"…","expiresIn":28800}`
-
-**Node.js**
-
-```js
-async function webDestekToken(staff) {
-  const res = await fetch('https://destek.firmaniz.com/api/staff-token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ secret: process.env.WEB_DESTEK_SECRET, staff }),
-  });
-  if (!res.ok) throw new Error('Web Destek token alınamadı');
-  return (await res.json()).token;
-}
-```
-
-**PHP**
-
-```php
-function webDestekToken(string $staff): string {
-    $ch = curl_init('https://destek.firmaniz.com/api/staff-token');
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode(['secret' => getenv('WEB_DESTEK_SECRET'), 'staff' => $staff]),
-    ]);
-    $data = json_decode(curl_exec($ch), true);
-    curl_close($ch);
-    return $data['token'];
-}
-```
-
-**.NET (C#)**
-
-```csharp
-static async Task<string> WebDestekToken(HttpClient http, string staff)
-{
-    var res = await http.PostAsJsonAsync("https://destek.firmaniz.com/api/staff-token", new
-    {
-        secret = Environment.GetEnvironmentVariable("WEB_DESTEK_SECRET"),
-        staff
-    });
-    res.EnsureSuccessStatusCode();
-    var data = await res.Content.ReadFromJsonAsync<JsonElement>();
-    return data.GetProperty("token").GetString()!;
-}
-```
 
 ### 4b. Panoyu gösterin
 
@@ -226,34 +232,38 @@ Panoyu sadece personelin görebildiği bir sayfaya koyun. Panoda iş kartları, 
 ```html
 <script src="https://destek.firmaniz.com/panel.js"
   data-view="pano"
-  data-token="<?= webDestekToken($personel->kullaniciAdi) ?>"
-  data-height="720px"
+  data-token="<?= webDestekToken($personel) ?>"
+  data-lang="tr"
+  data-theme="light"
+  data-accent="#2563eb"
   data-links='{"Faturalar":"/faturalar","Hesabım":"/hesap"}'></script>
 ```
 
-- `data-view`: `pano` yazarsanız pano açılır. Yazmazsanız sadece canlı destek ekranı açılır (eski kurulumlar böyle çalışmaya devam eder).
-- `data-height`: Panelin yüksekliği. Varsayılan `720px`. Bütün sayfayı kaplaması için `100vh` yazın.
-- `data-links`: Panelde hızlı sayfa geçiş butonları. Adresler müşterinin sitesine göredir. İsteğe bağlıdır.
+Ayarların hepsi isteğe bağlıdır:
 
-**Next.js** (Server Component):
+| Ayar | Açıklama |
+|---|---|
+| `data-view` | `pano` yazarsanız pano açılır. Yazmazsanız sadece canlı destek ekranı açılır. |
+| `data-lang` | `tr` (varsayılan) veya `en`. |
+| `data-theme` | `dark` (varsayılan), `light` veya `auto` (personelin sistem ayarını izler). |
+| `data-accent` | Ana renk, örneğin `#2563eb`. Düğme yazısının rengi otomatik seçilir. |
+| `data-height` | Verilmezse kutu içeriğin yüksekliğine göre kendiliğinden ayarlanır. Bütün sayfayı kaplaması için `100vh` yazın. |
+| `data-links` | Canlı destekte hızlı sayfa geçiş butonları. Adresler müşterinin sitesine göredir. |
 
-```tsx
-export default async function DestekPage() {
-  const res = await fetch('https://destek.firmaniz.com/api/staff-token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ secret: process.env.WEB_DESTEK_SECRET, staff: 'ayse.yilmaz' }),
-    cache: 'no-store',
-  });
-  const { token } = await res.json();
-  return <iframe src={`https://destek.firmaniz.com/pano.html#token=${token}`} style={{ width: '100%', height: 720, border: 0 }} />;
-}
+`data-lang`, `data-theme` ve `data-accent` ayarları 3. adımdaki `client.js` etiketinde de çalışır ve müşterinin gördüğü **Destek al** kutusunu değiştirir. `client.js`'te `data-lang` verilmezse sayfanın kendi dili (`<html lang>`) kullanılır.
+
+**Single page uygulamalar (Next.js, Angular, React, Vue)**: Backend'inizde, sadece giriş yapmış personele açık ve token döndüren bir uç nokta yazın. Ön yüz bu uçtan token'ı alıp iframe'i gösterir. Ayarlar iframe adresinin `#` kısmına yazılır:
+
+```js
+// Backend (örnek Express)
+app.post('/api/destek-token', personelGirisiGerekli, (req, res) => {
+  res.json({ token: webDestekToken(req.personel) });
+});
 ```
 
-**Angular, React, Vue ve diğerleri**: Token'ı kendi backend'inizdeki bir uç noktadan (4a'daki fonksiyonu çağıran) alın ve şu iframe'i gösterin:
-
 ```html
-<iframe src="https://destek.firmaniz.com/pano.html#token=TOKEN" style="width:100%;height:720px;border:0"></iframe>
+<iframe src="https://destek.firmaniz.com/pano.html#token=TOKEN&lang=tr&theme=light&accent=%232563eb"
+  style="width:100%;height:720px;border:0"></iframe>
 ```
 
 Angular örneği:
@@ -273,7 +283,7 @@ export class DestekComponent {
 
   constructor(http: HttpClient, sanitizer: DomSanitizer) {
     http.post<{ token: string }>('/api/destek-token', {}).subscribe(({ token }) => {
-      this.url = sanitizer.bypassSecurityTrustResourceUrl(`https://destek.firmaniz.com/pano.html#token=${token}`);
+      this.url = sanitizer.bypassSecurityTrustResourceUrl(`https://destek.firmaniz.com/pano.html#token=${token}&lang=tr&theme=light`);
     });
   }
 }
@@ -281,7 +291,7 @@ export class DestekComponent {
 
 iframe örneklerinde sadece canlı destek ekranı için `pano.html` yerine `panel.html` yazın.
 
-Token 8 saat geçerlidir. Süresi dolunca panoda "Oturum süresi doldu, paneli yenileyin" yazar. Sayfayı yenilemek yeni bir token alır.
+Token süresi dolunca panoda "Oturum süresi doldu, paneli yenileyin" yazar. Sayfayı yenilemek yeni bir token üretir.
 
 ## 5. Hataları panoya gönderin (isteğe bağlı)
 
@@ -362,7 +372,7 @@ Bunu boş bir veritabanına uygulayın (örneğin `postgres/` klasörünü başk
 | Panelde "Bu panel doğrudan açılmaz" yazıyor | Panel token olmadan açılmış. Paneli 4. adımdaki gibi personel programınızın içinden açın. |
 | Panelde "Oturum süresi doldu, paneli yenileyin" | Token'ın 8 saati doldu. Sayfayı yenileyin. |
 | Panelde "Kod geçersiz veya kullanılmış" | Kodun 5 dakikası dolmuş ya da kod daha önce kullanılmış. Müşteri yeniden **Destek al**'a bassın. |
-| Token isteği `401` dönüyor | Gizli anahtar yanlış. `WEB_DESTEK_SECRET` değerini kontrol edin. |
+| Token isteği `401` dönüyor ya da pano "Oturum süresi doldu" diyor | Gizli anahtar yanlış, token HS256 ile imzalanmamış, `staff` ya da `exp` eksik veya `exp` 8 saatten uzun. `WEB_DESTEK_SECRET` değerini ve sunucu saatini kontrol edin. |
 | Bağlantı kuruluyor ama ekran gelmiyor | Proxy WebSocket'e izin vermiyor. 1. adımdaki HTTPS ayarına bakın (`Upgrade`, `Connection` ve `Host` başlıkları). |
 
 ## Sınırlar

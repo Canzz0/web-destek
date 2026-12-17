@@ -103,3 +103,28 @@ test('a shorter token can be given, but never a longer one', async () => {
   const long = await call('POST', '/api/staff-token', { body: { secret: SECRET, staff: 'satici', expiresIn: 999999 } });
   assert.deepStrictEqual([short.data.expiresIn, long.data.expiresIn], [600, 28800]);
 });
+
+function signJwt(claims, secret = SECRET, alg = 'HS256') {
+  const part = data => Buffer.from(JSON.stringify(data)).toString('base64url');
+  const body = `${part({ alg, typ: 'JWT' })}.${part(claims)}`;
+  return `${body}.${require('crypto').createHmac('sha256', secret).update(body).digest('base64url')}`;
+}
+
+test('a JWT signed by the company with the secret opens the board', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const token = signJwt({ staff: 'zeynep', name: 'Zeynep Kaya', exp: now + 3600 });
+  const { status, data } = await call('GET', '/api/board', { token });
+  assert.strictEqual(status, 200);
+  assert.strictEqual(data.me, 'zeynep');
+  assert.ok(data.staff.some(s => s.id === 'zeynep' && s.name === 'Zeynep Kaya'));
+
+  for (const bad of [
+    signJwt({ staff: 'zeynep', exp: now + 3600 }, 'yanlis'),
+    signJwt({ staff: 'zeynep', exp: now - 10 }),
+    signJwt({ staff: 'zeynep', exp: now + 10 * 3600 }),
+    signJwt({ staff: 'zeynep' }),
+    signJwt({ staff: 'zeynep', exp: now + 3600 }, SECRET, 'none'),
+  ]) {
+    assert.strictEqual((await call('GET', '/api/board', { token: bad })).status, 401);
+  }
+});
