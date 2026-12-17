@@ -117,6 +117,8 @@
       <small>Web Destek</small>
       <strong>Destek masası</strong>
     </div>
+    <button id="boardBtn" class="ghost hidden" type="button">← Panoya dön</button>
+    <p id="cardInfo" class="help hidden"></p>
 
     <div id="login">
       <form id="joinForm" style="display:grid;gap:10px">
@@ -169,6 +171,8 @@
     const params = new URLSearchParams(location.hash.slice(1));
     const token = params.get('token');
     const links = JSON.parse(params.get('links') || '{}');
+    // Opened from a card on the board: the session is recorded on that card.
+    const cardId = params.get('cardId');
     let code, socket, replayer;
     let editingId = null; // field the admin is typing in right now
 
@@ -228,7 +232,7 @@
         const res = await fetch('/api/join', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code, token }),
+          body: JSON.stringify({ code, token, cardId }),
         });
         if (!res.ok) return setStatus((await res.json()).error || 'Bağlanılamadı');
         $('sessionCode').textContent = code;
@@ -262,6 +266,17 @@
       $('jumps').appendChild(btn);
     }
     if (!token) setStatus('Bu panel doğrudan açılmaz, personel sayfasının içinden açılır');
+    if (params.get('from') === 'pano') {
+      $('boardBtn').classList.remove('hidden');
+      $('boardBtn').onclick = () => {
+        if (socket) send({ type: 'end' });
+        location.href = `/pano.html#${new URLSearchParams({ token, links: params.get('links') || '{}' })}`;
+      };
+    }
+    if (cardId) {
+      $('cardInfo').textContent = `Bu oturum #${cardId} numaralı karta kaydedilecek.`;
+      $('cardInfo').classList.remove('hidden');
+    }
 
     function finish(text) {
       const current = socket;

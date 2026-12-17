@@ -10,15 +10,20 @@ const DESTEK_URL = 'http://localhost:3000';
 const STAFF_SECRET = 'demo-secret';
 
 // Start the support server too, so the demo is one command: npm run demo
+// It needs the database from docker-compose.yml: docker compose up -d postgres
 process.env.STAFF_SECRET = STAFF_SECRET;
 process.env.ALLOWED_ORIGINS = `http://localhost:${PORT}`;
+process.env.DB_TYPE ??= 'postgres';
+process.env.DB_HOST ??= 'localhost';
+process.env.DB_USER ??= 'webdestek';
+process.env.DB_NAME ??= 'webdestek';
 require('../server.js');
 
-async function staffToken(staff) {
+async function staffToken(staff, name) {
   const res = await fetch(`${DESTEK_URL}/api/staff-token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ secret: STAFF_SECRET, staff }),
+    body: JSON.stringify({ secret: STAFF_SECRET, staff, name }),
   });
   if (!res.ok) throw new Error('Destek sunucusu token vermedi');
   return (await res.json()).token;
@@ -30,7 +35,7 @@ http.createServer(async (req, res) => {
       // In a real app this page is only shown to logged-in staff.
       const html = fs.readFileSync(path.join(__dirname, 'personel.html'), 'utf8');
       res.writeHead(200, { 'Content-Type': 'text/html' });
-      return res.end(html.replace('{{TOKEN}}', await staffToken('demo-personel')));
+      return res.end(html.replace('{{TOKEN}}', await staffToken('demo-personel', 'Demo Personel')));
     }
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(fs.readFileSync(path.join(__dirname, 'demo.html')));

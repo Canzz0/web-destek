@@ -3,7 +3,8 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY server.js ./
+COPY *.js ./
+COPY migrations ./migrations
 COPY public ./public
 RUN npx esbuild server.js --bundle --minify --platform=node --external:bufferutil --external:utf-8-validate --outfile=dist/server.js \
  && npx esbuild public/client.js public/panel.js --minify --outdir=dist/public \

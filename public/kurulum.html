@@ -17,7 +17,10 @@
     code { font-family: ui-monospace, monospace; font-size: 13px; color: var(--text); }
     form, .box { display: grid; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-top: 20px; }
     label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
-    input, textarea { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0e1014; color: var(--text); }
+    fieldset { display: grid; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 0; }
+    legend { color: var(--text); padding: 0 6px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    input, select, textarea { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0e1014; color: var(--text); }
     button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 10px 14px; background: var(--accent); color: var(--ink); cursor: pointer; }
     .error { color: #ffb4aa; min-height: 1em; margin: 0; }
     .secret { font-family: ui-monospace, monospace; font-size: 14px; word-break: break-all; background: #0e1014; border: 1px solid var(--accent); border-radius: 8px; padding: 12px; color: var(--text); }
@@ -42,7 +45,35 @@
     <label>Destek butonunun görüneceği site adresleri (her satıra bir tane)
       <textarea id="origins" rows="3" placeholder="https://www.firmaniz.com&#10;https://uygulama.firmaniz.com" required></textarea>
     </label>
-    <button type="submit">Kurulumu tamamla</button>
+    <fieldset id="dbFields">
+      <legend>Veritabanı</legend>
+      <label>Tür
+        <select id="dbType">
+          <option value="postgres">PostgreSQL</option>
+          <option value="mysql">MySQL</option>
+          <option value="mssql">Microsoft SQL Server</option>
+        </select>
+      </label>
+      <div class="grid2">
+        <label>Sunucu <input id="dbHost" placeholder="db.firmaniz.local"></label>
+        <label>Port (boşsa varsayılan) <input id="dbPort" inputmode="numeric"></label>
+        <label>Kullanıcı <input id="dbUser" autocomplete="off"></label>
+        <label>Şifre <input id="dbPassword" type="password" autocomplete="new-password"></label>
+      </div>
+      <label>Veritabanı adı (önceden oluşturulmuş, boş olmalı) <input id="dbName" value="webdestek"></label>
+    </fieldset>
+    <fieldset id="storageFields">
+      <legend>Oturum detayları (isteğe bağlı)</legend>
+      <p style="margin:0;font-size:13px">Personelin her oturumda yaptığı adımlar bir dosya olarak saklanır. S3 uyumlu bir depo (AWS S3, Cloudflare R2, MinIO) girerseniz oraya, boş bırakırsanız bu sunucunun <code>data/detaylar</code> klasörüne yazılır.</p>
+      <label>Endpoint (AWS S3 için boş bırakın) <input id="s3Endpoint" placeholder="https://hesap-id.r2.cloudflarestorage.com"></label>
+      <div class="grid2">
+        <label>Bucket <input id="s3Bucket"></label>
+        <label>Region <input id="s3Region" placeholder="eu-central-1 (R2 için auto)"></label>
+        <label>Access key <input id="s3AccessKey" autocomplete="off"></label>
+        <label>Secret key <input id="s3SecretKey" type="password" autocomplete="new-password"></label>
+      </div>
+    </fieldset>
+    <button type="submit" id="submit">Kurulumu tamamla</button>
     <p id="error" class="error"></p>
   </form>
 
@@ -75,11 +106,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <textarea class="snip" data-title="Angular: src/index.html, &lt;/body&gt; etiketinden hemen önce (angular.json içindeki scripts'e eklemeyin)" hidden><script src="{{URL}}/client.js"></script></textarea>
 
     <h2>2. Personel programınızda token alın</h2>
-    <p>Personel sizin programınıza kendi kullanıcı adı ve şifresiyle girer. Backend'iniz, giriş yapmış personel için destek sunucusundan 8 saat geçerli bir token alır. Bu istek <b>sadece backend'den</b> yapılmalı.</p>
+    <p>Personel sizin programınıza kendi kullanıcı adı ve şifresiyle girer. Backend'iniz, giriş yapmış personel için destek sunucusundan 8 saat geçerli bir token alır. Bu istek <b>sadece backend'den</b> yapılmalı. Personel ilk token'ında panodaki personel listesine eklenir; <code>name</code> panoda görünen adıdır. Kısa süreli erişim için (örneğin yazılım sağlayıcınızın destek ekibine) <code>expiresIn</code> ile saniye cinsinden daha kısa bir süre verebilirsiniz.</p>
 
     <textarea class="snip" data-title="curl (deneme için)" hidden>curl -X POST {{URL}}/api/staff-token \
   -H "Content-Type: application/json" \
-  -d "{\"secret\":\"$WEB_DESTEK_SECRET\",\"staff\":\"ayse.yilmaz\"}"</textarea>
+  -d "{\"secret\":\"$WEB_DESTEK_SECRET\",\"staff\":\"ayse.yilmaz\",\"name\":\"Ayşe Yılmaz\"}"</textarea>
 
     <textarea class="snip" data-title="Node.js" hidden>async function webDestekToken(staff) {
   const res = await fetch('{{URL}}/api/staff-token', {
@@ -116,10 +147,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     return data.GetProperty("token").GetString()!;
 }</textarea>
 
-    <h2>3. Paneli personel programınızda gösterin</h2>
-    <p>Panel, personelin göreceği sayfada bir kutu içinde açılır. İsterseniz hızlı sayfa butonları ekleyebilirsiniz: <code>data-links='{"Faturalar":"/faturalar"}'</code></p>
+    <h2>3. Panoyu personel programınızda gösterin</h2>
+    <p>Pano, personelin göreceği sayfada bir kutu içinde açılır. İş kartları, oturum geçmişi ve personel listesi buradadır; personel karttan ya da <b>Kodla bağlan</b> ile müşterinin ekranına geçer. Sadece canlı destek ekranını göstermek isterseniz <code>data-view="pano"</code> yazmayın (iframe örneklerinde <code>pano.html</code> yerine <code>panel.html</code>). İsterseniz hızlı sayfa butonları ekleyebilirsiniz: <code>data-links='{"Faturalar":"/faturalar"}'</code></p>
 
-    <textarea class="snip" data-title="HTML (sunucuda üretilen sayfalar: PHP, .NET MVC…)" hidden><script src="{{URL}}/panel.js" data-token="<?= webDestekToken($personel->kullaniciAdi) ?>"></script></textarea>
+    <textarea class="snip" data-title="HTML (sunucuda üretilen sayfalar: PHP, .NET MVC…)" hidden><script src="{{URL}}/panel.js" data-view="pano" data-token="<?= webDestekToken($personel->kullaniciAdi) ?>"></script></textarea>
 
     <textarea class="snip" data-title="Next.js: sadece personelin görebildiği bir sayfa (Server Component)" hidden>export default async function DestekPage() {
   const res = await fetch('{{URL}}/api/staff-token', {
@@ -129,7 +160,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     cache: 'no-store',
   });
   const { token } = await res.json();
-  return <iframe src={`{{URL}}/panel.html#token=${token}`} style={{ width: '100%', height: 720, border: 0 }} />;
+  return <iframe src={`{{URL}}/pano.html#token=${token}`} style={{ width: '100%', height: 720, border: 0 }} />;
 }</textarea>
 
     <textarea class="snip" data-title="Angular: token'ı kendi backend'inizdeki bir uç noktadan alın (2. adımdaki fonksiyonu çağıran)" hidden>import { Component } from '@angular/core';
@@ -146,12 +177,66 @@ export class DestekComponent {
 
   constructor(http: HttpClient, sanitizer: DomSanitizer) {
     http.post<{ token: string }>('/api/destek-token', {}).subscribe(({ token }) => {
-      this.url = sanitizer.bypassSecurityTrustResourceUrl(`{{URL}}/panel.html#token=${token}`);
+      this.url = sanitizer.bypassSecurityTrustResourceUrl(`{{URL}}/pano.html#token=${token}`);
     });
   }
 }</textarea>
 
-    <textarea class="snip" data-title="React / Vue / diğerleri: token'ı backend'inizden alıp bu iframe'i gösterin" hidden><iframe src="{{URL}}/panel.html#token=TOKEN" style="width:100%;height:720px;border:0"></iframe></textarea>
+    <textarea class="snip" data-title="React / Vue / diğerleri: token'ı backend'inizden alıp bu iframe'i gösterin" hidden><iframe src="{{URL}}/pano.html#token=TOKEN" style="width:100%;height:720px;border:0"></iframe></textarea>
+
+    <h2>4. Hataları karta dönüştürün (isteğe bağlı)</h2>
+    <p>Backend'iniz yakaladığı hataları bu uca gönderirse panoda <b>Yeni</b> sütununda kart açılır. Aynı hata tek kartta toplanır ve sayacı artar; çözülmüş bir hata tekrar gelirse kart yeniden açılır. Hangi hataların aynı sayılacağını <code>fingerprint</code> ile siz belirleyebilirsiniz; vermezseniz başlıktan üretilir. <code>kind</code>: <code>hata</code> (varsayılan) veya <code>talep</code>. <code>details</code> serbest bir JSON nesnesidir. Bu istek de <b>sadece backend'den</b> yapılmalı.</p>
+
+    <textarea class="snip" data-title="curl (deneme için)" hidden>curl -X POST {{URL}}/api/cards \
+  -H "Content-Type: application/json" \
+  -d "{\"secret\":\"$WEB_DESTEK_SECRET\",\"title\":\"Fatura servisi 500 döndü\",\"message\":\"Timeout after 30s\",\"details\":{\"path\":\"/api/fatura\"}}"
+# Yanıt: {"id":42,"created":true,"occurrenceCount":1}</textarea>
+
+    <textarea class="snip" data-title="Node.js (Express hata yakalayıcısı)" hidden>app.use((err, req, res, next) => {
+  fetch('{{URL}}/api/cards', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      secret: process.env.WEB_DESTEK_SECRET,
+      title: `${err.name}: ${err.message}`.slice(0, 300),
+      message: err.stack,
+      details: { method: req.method, path: req.path },
+    }),
+  }).catch(() => {});
+  res.status(500).json({ error: 'Sunucu hatası' });
+});</textarea>
+
+    <textarea class="snip" data-title="PHP" hidden>set_exception_handler(function (Throwable $e) {
+    $ch = curl_init('{{URL}}/api/cards');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 3,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode([
+            'secret' => getenv('WEB_DESTEK_SECRET'),
+            'title' => substr(get_class($e) . ': ' . $e->getMessage(), 0, 300),
+            'message' => $e->getTraceAsString(),
+            'details' => ['url' => $_SERVER['REQUEST_URI'] ?? null],
+        ]),
+    ]);
+    curl_exec($ch);
+    curl_close($ch);
+});</textarea>
+
+    <textarea class="snip" data-title=".NET (C#, ASP.NET Core)" hidden>app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    var error = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    var http = context.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient();
+    await http.PostAsJsonAsync("{{URL}}/api/cards", new
+    {
+        secret = Environment.GetEnvironmentVariable("WEB_DESTEK_SECRET"),
+        title = $"{error?.GetType().Name}: {error?.Message}",
+        message = error?.StackTrace,
+        details = new { path = context.Request.Path.Value }
+    });
+    context.Response.StatusCode = 500;
+}));</textarea>
   </div>
 </main>
 
@@ -190,27 +275,37 @@ export class DestekComponent {
     e.preventDefault();
     $('error').textContent = '';
     const allowedOrigins = $('origins').value.split(/\s+/).filter(Boolean);
+    const value = id => $(id).value.trim();
+    const db = { type: value('dbType'), host: value('dbHost'), port: value('dbPort'), username: value('dbUser'), password: $('dbPassword').value, database: value('dbName') };
+    const storage = { endpoint: value('s3Endpoint'), bucket: value('s3Bucket'), region: value('s3Region'), accessKeyId: value('s3AccessKey'), secretAccessKey: value('s3SecretKey') };
+    $('submit').disabled = true;
+    $('submit').textContent = 'Veritabanı hazırlanıyor…';
     const res = await fetch('/api/setup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: $('code').value, allowedOrigins }),
+      body: JSON.stringify({ code: $('code').value, allowedOrigins, db, storage }),
     });
     const data = await res.json();
-    if (!res.ok) return ($('error').textContent = data.error === 'bad request' ? 'Site adreslerini https://site.com biçiminde yazın' : data.error);
+    $('submit').disabled = false;
+    $('submit').textContent = 'Kurulumu tamamla';
+    if (!res.ok) return ($('error').textContent = data.error);
     $('setupForm').classList.add('hidden');
-    $('intro').textContent = `İzin verilen siteler: ${data.allowedOrigins.join(', ')}. Aşağıdaki üç adımla entegrasyonu tamamlayın.`;
+    $('intro').textContent = `İzin verilen siteler: ${data.allowedOrigins.join(', ')}. Aşağıdaki adımlarla entegrasyonu tamamlayın.`;
     $('secret').textContent = data.staffSecret;
     $('copySecret').onclick = e => copy(data.staffSecret, e.target);
     $('secretBox').classList.remove('hidden');
     showGuide();
   });
 
-  fetch('/api/setup').then(r => r.json()).then(({ configured }) => {
+  fetch('/api/setup').then(r => r.json()).then(({ configured, dbFromEnv, storageFromEnv }) => {
+    // Settings given as environment variables (e.g. the bundled Postgres) are not asked again.
+    $('dbFields').classList.toggle('hidden', dbFromEnv);
+    $('storageFields').classList.toggle('hidden', storageFromEnv);
     if (configured) {
-      $('intro').textContent = 'Kurulum tamamlanmış. Entegrasyon için aşağıdaki üç adımı izleyin. Gizli anahtar backend\'inizde WEB_DESTEK_SECRET olarak durmalı.';
+      $('intro').textContent = 'Kurulum tamamlanmış. Entegrasyon için aşağıdaki adımları izleyin. Gizli anahtar backend\'inizde WEB_DESTEK_SECRET olarak durmalı.';
       showGuide();
     } else {
-      $('intro').textContent = 'İlk kurulum. İki bilgi yeterli: sunucu loglarındaki kurulum kodu ve destek butonunun görüneceği site adresleri.';
+      $('intro').textContent = 'İlk kurulum: sunucu loglarındaki kurulum kodu, destek butonunun görüneceği site adresleri ve gerekirse veritabanı ile depolama bilgileri.';
       $('setupForm').classList.remove('hidden');
     }
   });

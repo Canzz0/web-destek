@@ -4,6 +4,31 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      # Kurulum sihirbazının kaydettiği ayarlar (gizli anahtar, izinli siteler)
+      # Kurulum sihirbazının kaydettiği ayarlar ve süren oturumların kayıtları
       - ./data:/data
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_USER: webdestek
+      DB_NAME: webdestek
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Sadece geliştirme için: şifresiz ve yalnızca bu makineden erişilir. npm run demo de bunu kullanır.
+  postgres:
+    image: postgres:17-alpine
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: webdestek
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: webdestek
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U webdestek
+      interval: 2s
+      retries: 30
     restart: unless-stopped
