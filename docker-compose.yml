@@ -1,0 +1,9 @@
+services:
+  web-destek:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      # Kurulum sihirbazının kaydettiği ayarlar (gizli anahtar, izinli siteler)
+      - ./data:/data
+    restart: unless-stopped

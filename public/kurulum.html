@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web Destek · Kurulum</title>
+  <style>
+    :root { --bg: #101114; --panel: #181b21; --line: #2c313b; --text: #f3efe6; --muted: #a39e93; --accent: #e4b15a; --ink: #1a1408; --danger: #e15b4a; --ok: #8fd6ae; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--text); background: var(--bg); font: 15px/1.55 system-ui, sans-serif; }
+    main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+    h1 { margin: 0 0 6px; font-size: 28px; }
+    h2 { margin: 40px 0 6px; font-size: 20px; }
+    h3 { margin: 22px 0 8px; font-size: 15px; color: var(--accent); }
+    p, li { color: var(--muted); }
+    b, strong { color: var(--text); }
+    code { font-family: ui-monospace, monospace; font-size: 13px; color: var(--text); }
+    form, .box { display: grid; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-top: 20px; }
+    label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+    input, textarea { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0e1014; color: var(--text); }
+    button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 10px 14px; background: var(--accent); color: var(--ink); cursor: pointer; }
+    .error { color: #ffb4aa; min-height: 1em; margin: 0; }
+    .secret { font-family: ui-monospace, monospace; font-size: 14px; word-break: break-all; background: #0e1014; border: 1px solid var(--accent); border-radius: 8px; padding: 12px; color: var(--text); }
+    .warn { color: #ffd0a0; }
+    .snippet { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 10px 0; }
+    .snippet header { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 6px 12px; background: #1c2027; font-size: 13px; color: var(--muted); }
+    .snippet header button { padding: 4px 10px; font-size: 12px; background: #2c313b; color: var(--text); }
+    .snippet pre { margin: 0; padding: 14px; overflow-x: auto; background: #0c0d10; font: 13px/1.5 ui-monospace, monospace; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Web Destek</h1>
+  <p id="intro">Yükleniyor…</p>
+
+  <form id="setupForm" class="hidden">
+    <label>Kurulum kodu
+      <input id="code" inputmode="numeric" maxlength="6" placeholder="Sunucu loglarındaki 6 haneli kod" autocomplete="off" required>
+    </label>
+    <p style="margin:-8px 0 0;font-size:13px">Loglardaki kurulum linkiyle açtıysanız kod dolu gelir. Görmek için: <code>docker compose logs web-destek</code></p>
+    <label>Destek butonunun görüneceği site adresleri (her satıra bir tane)
+      <textarea id="origins" rows="3" placeholder="https://www.firmaniz.com&#10;https://uygulama.firmaniz.com" required></textarea>
+    </label>
+    <button type="submit">Kurulumu tamamla</button>
+    <p id="error" class="error"></p>
+  </form>
+
+  <div id="secretBox" class="box hidden">
+    <strong>Kurulum tamamlandı. Gizli anahtarınız:</strong>
+    <div id="secret" class="secret"></div>
+    <p class="warn" style="margin:0">Bu anahtar sadece şimdi gösterilir. Personel programınızın backend'inde <b>WEB_DESTEK_SECRET</b> ortam değişkeni olarak saklayın. Tarayıcıya veya ön yüz koduna asla koymayın.</p>
+    <button type="button" id="copySecret">Anahtarı kopyala</button>
+  </div>
+
+  <div id="guide" class="hidden">
+    <h2>1. Müşteri sitesine ekleyin</h2>
+    <p>Sağ altta <b>Destek al</b> butonu çıkar. Sayfa yenilenmeden çalışan sitelerde (Next.js, Angular, React, Vue) sayfa geçişleri de otomatik izlenir.</p>
+
+    <textarea class="snip" data-title="HTML (PHP, .NET, WordPress…): &lt;/body&gt; etiketinden hemen önce" hidden><script src="{{URL}}/client.js"></script></textarea>
+
+    <textarea class="snip" data-title="Next.js: app/layout.tsx" hidden>import Script from 'next/script';
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="tr">
+      <body>
+        {children}
+        <Script src="{{URL}}/client.js" strategy="afterInteractive" />
+      </body>
+    </html>
+  );
+}</textarea>
+
+    <textarea class="snip" data-title="Angular: src/index.html, &lt;/body&gt; etiketinden hemen önce (angular.json içindeki scripts'e eklemeyin)" hidden><script src="{{URL}}/client.js"></script></textarea>
+
+    <h2>2. Personel programınızda token alın</h2>
+    <p>Personel sizin programınıza kendi kullanıcı adı ve şifresiyle girer. Backend'iniz, giriş yapmış personel için destek sunucusundan 8 saat geçerli bir token alır. Bu istek <b>sadece backend'den</b> yapılmalı.</p>
+
+    <textarea class="snip" data-title="curl (deneme için)" hidden>curl -X POST {{URL}}/api/staff-token \
+  -H "Content-Type: application/json" \
+  -d "{\"secret\":\"$WEB_DESTEK_SECRET\",\"staff\":\"ayse.yilmaz\"}"</textarea>
+
+    <textarea class="snip" data-title="Node.js" hidden>async function webDestekToken(staff) {
+  const res = await fetch('{{URL}}/api/staff-token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ secret: process.env.WEB_DESTEK_SECRET, staff }),
+  });
+  if (!res.ok) throw new Error('Web Destek token alınamadı');
+  return (await res.json()).token;
+}</textarea>
+
+    <textarea class="snip" data-title="PHP" hidden>function webDestekToken(string $staff): string {
+    $ch = curl_init('{{URL}}/api/staff-token');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode(['secret' => getenv('WEB_DESTEK_SECRET'), 'staff' => $staff]),
+    ]);
+    $data = json_decode(curl_exec($ch), true);
+    curl_close($ch);
+    return $data['token'];
+}</textarea>
+
+    <textarea class="snip" data-title=".NET (C#)" hidden>static async Task<string> WebDestekToken(HttpClient http, string staff)
+{
+    var res = await http.PostAsJsonAsync("{{URL}}/api/staff-token", new
+    {
+        secret = Environment.GetEnvironmentVariable("WEB_DESTEK_SECRET"),
+        staff
+    });
+    res.EnsureSuccessStatusCode();
+    var data = await res.Content.ReadFromJsonAsync<JsonElement>();
+    return data.GetProperty("token").GetString()!;
+}</textarea>
+
+    <h2>3. Paneli personel programınızda gösterin</h2>
+    <p>Panel, personelin göreceği sayfada bir kutu içinde açılır. İsterseniz hızlı sayfa butonları ekleyebilirsiniz: <code>data-links='{"Faturalar":"/faturalar"}'</code></p>
+
+    <textarea class="snip" data-title="HTML (sunucuda üretilen sayfalar: PHP, .NET MVC…)" hidden><script src="{{URL}}/panel.js" data-token="<?= webDestekToken($personel->kullaniciAdi) ?>"></script></textarea>
+
+    <textarea class="snip" data-title="Next.js: sadece personelin görebildiği bir sayfa (Server Component)" hidden>export default async function DestekPage() {
+  const res = await fetch('{{URL}}/api/staff-token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ secret: process.env.WEB_DESTEK_SECRET, staff: 'ayse.yilmaz' }),
+    cache: 'no-store',
+  });
+  const { token } = await res.json();
+  return <iframe src={`{{URL}}/panel.html#token=${token}`} style={{ width: '100%', height: 720, border: 0 }} />;
+}</textarea>
+
+    <textarea class="snip" data-title="Angular: token'ı kendi backend'inizdeki bir uç noktadan alın (2. adımdaki fonksiyonu çağıran)" hidden>import { Component } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+
+@Component({
+  selector: 'app-destek',
+  standalone: true,
+  template: `@if (url) { <iframe [src]="url" style="width:100%;height:720px;border:0"></iframe> }`,
+})
+export class DestekComponent {
+  url?: SafeResourceUrl;
+
+  constructor(http: HttpClient, sanitizer: DomSanitizer) {
+    http.post<{ token: string }>('/api/destek-token', {}).subscribe(({ token }) => {
+      this.url = sanitizer.bypassSecurityTrustResourceUrl(`{{URL}}/panel.html#token=${token}`);
+    });
+  }
+}</textarea>
+
+    <textarea class="snip" data-title="React / Vue / diğerleri: token'ı backend'inizden alıp bu iframe'i gösterin" hidden><iframe src="{{URL}}/panel.html#token=TOKEN" style="width:100%;height:720px;border:0"></iframe></textarea>
+  </div>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  function showGuide() {
+    for (const area of document.querySelectorAll('textarea.snip')) {
+      const code = area.value.replaceAll('{{URL}}', location.origin);
+      const box = document.createElement('div');
+      box.className = 'snippet';
+      box.innerHTML = '<header><span></span><button type="button">Kopyala</button></header><pre></pre>';
+      box.querySelector('span').textContent = area.dataset.title;
+      box.querySelector('pre').textContent = code;
+      box.querySelector('button').onclick = e => copy(code, e.target);
+      area.replaceWith(box);
+    }
+    $('guide').classList.remove('hidden');
+  }
+
+  async function copy(text, button) {
+    await navigator.clipboard.writeText(text);
+    const label = button.textContent;
+    button.textContent = 'Kopyalandı';
+    setTimeout(() => { button.textContent = label; }, 1500);
+  }
+
+  // The link printed in the server logs carries the setup code.
+  $('code').value = new URLSearchParams(location.search).get('kod') || '';
+
+  $('code').addEventListener('input', () => {
+    $('code').value = $('code').value.replace(/\D/g, '').slice(0, 6);
+  });
+
+  $('setupForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('error').textContent = '';
+    const allowedOrigins = $('origins').value.split(/\s+/).filter(Boolean);
+    const res = await fetch('/api/setup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: $('code').value, allowedOrigins }),
+    });
+    const data = await res.json();
+    if (!res.ok) return ($('error').textContent = data.error === 'bad request' ? 'Site adreslerini https://site.com biçiminde yazın' : data.error);
+    $('setupForm').classList.add('hidden');
+    $('intro').textContent = `İzin verilen siteler: ${data.allowedOrigins.join(', ')}. Aşağıdaki üç adımla entegrasyonu tamamlayın.`;
+    $('secret').textContent = data.staffSecret;
+    $('copySecret').onclick = e => copy(data.staffSecret, e.target);
+    $('secretBox').classList.remove('hidden');
+    showGuide();
+  });
+
+  fetch('/api/setup').then(r => r.json()).then(({ configured }) => {
+    if (configured) {
+      $('intro').textContent = 'Kurulum tamamlanmış. Entegrasyon için aşağıdaki üç adımı izleyin. Gizli anahtar backend\'inizde WEB_DESTEK_SECRET olarak durmalı.';
+      showGuide();
+    } else {
+      $('intro').textContent = 'İlk kurulum. İki bilgi yeterli: sunucu loglarındaki kurulum kodu ve destek butonunun görüneceği site adresleri.';
+      $('setupForm').classList.remove('hidden');
+    }
+  });
+</script>
+</body>
+</html>

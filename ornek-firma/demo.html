@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giriş · KuzeyNet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,650&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #14261c;
+      --forest: #123524;
+      --leaf: #1c6b45;
+      --cream: #f4f0e6;
+      --paper: #fffcf7;
+      --line: #e3dccf;
+      --muted: #6d675c;
+      --gold: #a16207;
+      --bad: #9f2d2d;
+      --warn: #92400e;
+      --ok: #166534;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--cream);
+      font: 16px/1.45 Outfit, system-ui, sans-serif;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    a { color: inherit; }
+    h1, h2, h3 { font-family: Fraunces, Georgia, serif; font-weight: 560; letter-spacing: -0.02em; margin: 0; }
+    button, .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 14px;
+      background: var(--forest);
+      color: #f4f7f2;
+      text-decoration: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.ghost, .btn.ghost {
+      background: transparent;
+      color: var(--forest);
+      border: 1px solid var(--line);
+    }
+    button:disabled { opacity: .55; cursor: default; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #d9d1c3;
+      border-radius: 9px;
+      background: #fff;
+    }
+    input::placeholder, textarea::placeholder { color: #9a9286; }
+    textarea { min-height: 120px; resize: vertical; }
+    label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+    label.row { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+    label.row input { width: auto; }
+    .hint { color: var(--muted); font-size: 13px; font-weight: 400; }
+    .msg { min-height: 1.2em; font-size: 14px; }
+    .msg.ok { color: var(--ok); }
+    .msg.bad { color: var(--bad); }
+    :focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+
+    .auth {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(280px, 420px) 1fr;
+    }
+    .pitch {
+      background: var(--forest);
+      color: #e7f0ea;
+      padding: 28px 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+      min-height: 100vh;
+      overflow: auto;
+    }
+    .pitch h1 { font-size: 36px; line-height: 1.05; color: #fff; }
+    .pitch p { margin: 12px 0 0; color: #c9ddd0; max-width: 32ch; }
+    .facts { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .facts li { border-top: 1px solid rgba(255,255,255,.14); padding-top: 10px; }
+    .facts strong { display: block; color: #fff; }
+    .facts span { color: #b7cfc0; font-size: 14px; }
+    .auth-main { display: grid; place-items: center; padding: 32px 20px; }
+    .card {
+      width: min(440px, 100%);
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 16px 40px rgba(20, 38, 28, .06);
+    }
+    .card h2 { font-size: 32px; }
+    .card .lede { margin: 8px 0 18px; color: var(--muted); }
+    form { display: grid; gap: 12px; }
+    .split { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .text-link { color: var(--leaf); font-weight: 600; font-size: 14px; }
+
+    #shell { min-height: 100vh; display: grid; grid-template-columns: 240px 1fr; }
+    aside {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      background: var(--forest);
+      color: #e7f0ea;
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .brand { display: flex; gap: 10px; align-items: center; text-decoration: none; color: #fff; }
+    .mark {
+      width: 36px; height: 36px; border-radius: 10px;
+      display: grid; place-items: center;
+      background: #d6b25e; color: #1b1406;
+      font-family: Fraunces, Georgia, serif; font-weight: 650;
+    }
+    .brand small { display: block; color: #b7cfc0; font-size: 12px; font-weight: 500; }
+    aside nav { display: grid; gap: 4px; }
+    aside nav a {
+      text-decoration: none;
+      padding: 10px 12px;
+      border-radius: 9px;
+      color: #d5e6db;
+    }
+    aside nav a.active, aside nav a:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .logout { margin-top: 8px; color: #d5e6db; font-size: 14px; }
+    main { padding: 28px 32px 140px; }
+    .top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; margin-bottom: 22px; }
+    .eyebrow { margin: 0 0 4px; color: var(--gold); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    .top h1 { font-size: 36px; }
+    .who { display: flex; gap: 10px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px 6px 6px; }
+    .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #e7f0ea; color: var(--forest); font-weight: 600; }
+    .who small { display: block; color: var(--muted); }
+
+    .grid { display: grid; grid-template-columns: 1.4fr .8fr; gap: 16px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .panel h2, .panel h3 { font-size: 22px; }
+    .stat b { display: block; font-family: Fraunces, Georgia, serif; font-size: 28px; margin-top: 6px; }
+    .stat span, .muted { color: var(--muted); font-size: 13px; }
+    .pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
+    .pill.ok { background: #e5f4ea; color: var(--ok); }
+    .pill.wait { background: #fbf1df; color: var(--warn); }
+    .pill.bad { background: #fde8e8; color: var(--bad); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 12px; }
+    .toolbar label { flex: 1; min-width: 160px; }
+    .stack { display: grid; gap: 14px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .service { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .service:last-child { border-bottom: 0; }
+    .banner {
+      display: flex; justify-content: space-between; gap: 16px; align-items: center;
+      background: #123524; color: #f4f7f2; border-radius: 14px; padding: 16px 18px; margin-top: 16px;
+    }
+    .banner p { margin: 6px 0 0; color: #c9ddd0; }
+    .banner .btn { background: #d6b25e; color: #1b1406; }
+    @media (max-width: 900px) {
+      .auth, #shell, .grid, .stats, .two { grid-template-columns: 1fr; }
+      .pitch { min-height: auto; }
+      aside { position: static; height: auto; }
+      main { padding: 20px 16px 140px; }
+      .top { align-items: flex-start; flex-direction: column; }
+      .top h1 { font-size: 30px; }
+    }
+  </style>
+</head>
+<body>
+  <section class="auth" data-view="giris">
+    <div class="pitch">
+      <div>
+        <div class="brand" style="margin-bottom: 28px">
+          <span class="mark">K</span>
+          <span>KuzeyNet<small>Fiber internet</small></span>
+        </div>
+        <h1>Faturanız, hattınız, talebiniz.</h1>
+        <p>Kadıköy devreniz bu panelden yönetilir. Takıldığınız yerde sağ alttan destek alabilirsiniz.</p>
+      </div>
+      <ul class="facts">
+        <li><strong>100 Mbps fiber</strong><span>Devre KN-482910 · Kadıköy</span></li>
+        <li><strong>Açık bakiye 658,40 TL</strong><span>Son ödeme 20 Aralık 2026</span></li>
+        <li><strong>Destek 08:00–24:00</strong><span>Ekran paylaşımı ile işlem desteği</span></li>
+      </ul>
+    </div>
+    <div class="auth-main">
+      <div class="card">
+        <h2>Panele giriş</h2>
+        <p class="lede">Demo girişi: müşteri no <b>482910</b>, şifre en az 4 karakter.</p>
+        <form id="loginForm">
+          <label>Müşteri numarası
+            <input name="musteri" inputmode="numeric" autocomplete="username" placeholder="482910" required>
+          </label>
+          <label>Şifre
+            <input name="password" type="password" autocomplete="current-password" placeholder="Şifreniz" minlength="4" required>
+          </label>
+          <div class="split">
+            <label class="row"><input type="checkbox" name="hatirla"> Beni hatırla</label>
+            <a class="text-link" href="/demo.html?sayfa=sifre">Şifremi unuttum</a>
+          </div>
+          <button type="submit">Giriş yap</button>
+          <div id="loginMsg" class="msg bad" role="status"></div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="auth" data-view="sifre" hidden>
+    <div class="pitch">
+      <div>
+        <div class="brand" style="margin-bottom: 28px">
+          <span class="mark">K</span>
+          <span>KuzeyNet<small>Fiber internet</small></span>
+        </div>
+        <h1>Şifrenizi yenileyin.</h1>
+        <p>Kayıtlı cep numaranıza tek kullanımlık kod gider. Bu ekran demodur, SMS gönderilmez.</p>
+      </div>
+    </div>
+    <div class="auth-main">
+      <div class="card">
+        <h2>Şifre yenileme</h2>
+        <p class="lede">Müşteri numaranız ve kayıtlı cep telefonunuz eşleşmeli.</p>
+        <form id="resetForm">
+          <label>Müşteri numarası
+            <input name="musteri" value="482910" required>
+          </label>
+          <label>Kayıtlı cep telefonu
+            <input name="telefon" type="tel" placeholder="05xx xxx xx xx" required>
+          </label>
+          <button type="submit">Kod gönder</button>
+          <div id="resetMsg" class="msg" role="status"></div>
+          <a class="text-link" href="/demo.html?sayfa=giris">Giriş ekranına dön</a>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <div id="shell" hidden>
+    <aside>
+      <a class="brand" href="/demo.html?sayfa=panel">
+        <span class="mark">K</span>
+        <span>KuzeyNet<small>Müşteri paneli</small></span>
+      </a>
+      <nav>
+        <a data-nav="panel" href="/demo.html?sayfa=panel">Genel bakış</a>
+        <a data-nav="faturalar" href="/demo.html?sayfa=faturalar">Faturalar</a>
+        <a data-nav="odeme" href="/demo.html?sayfa=odeme">Ödeme</a>
+        <a data-nav="profil" href="/demo.html?sayfa=profil">Hesap bilgileri</a>
+        <a data-nav="talep" href="/demo.html?sayfa=talep">Destek talebi</a>
+      </nav>
+      <a class="logout" id="logout" href="/demo.html?sayfa=giris">Çıkış yap</a>
+    </aside>
+    <main>
+      <header class="top">
+        <div>
+          <p class="eyebrow" id="crumb">Genel bakış</p>
+          <h1 id="pageTitle">İyi günler, Deniz</h1>
+        </div>
+        <div class="who">
+          <span class="avatar">DK</span>
+          <div>
+            <strong>Deniz Kaya</strong>
+            <small id="custNo">Müşteri 482910</small>
+          </div>
+        </div>
+      </header>
+
+      <section data-view="panel">
+        <div class="stats">
+          <article class="panel stat"><span>Açık bakiye</span><b>658,40 TL</b><span class="pill wait">Son ödeme 20 Ara</span></article>
+          <article class="panel stat"><span>Hat durumu</span><b>Aktif</b><span class="pill ok">Kopma yok</span></article>
+          <article class="panel stat"><span>Paket</span><b>100 Mbps</b><span>Fiber · limitsiz</span></article>
+        </div>
+        <div class="grid">
+          <section class="panel">
+            <h2>Son faturalar</h2>
+            <table>
+              <thead>
+                <tr><th>Fatura</th><th>Dönem</th><th class="num">Tutar</th><th>Durum</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>F-2026-1201</td><td>Aralık 2026</td><td class="num">658,40 TL</td><td><span class="pill wait">Bekliyor</span></td></tr>
+                <tr><td>F-2026-1102</td><td>Kasım 2026</td><td class="num">624,80 TL</td><td><span class="pill ok">Ödendi</span></td></tr>
+                <tr><td>F-2026-1008</td><td>Ekim 2026</td><td class="num">611,15 TL</td><td><span class="pill ok">Ödendi</span></td></tr>
+              </tbody>
+            </table>
+            <p><a class="text-link" href="/demo.html?sayfa=faturalar">Tüm faturalar</a></p>
+          </section>
+          <section class="panel">
+            <div class="split">
+              <h3>Hizmet</h3>
+              <a class="text-link" href="/demo.html?sayfa=talep&konu=baglanti">Arıza kaydı</a>
+            </div>
+            <div class="service"><span>Devre</span><b>KN-482910</b></div>
+            <div class="service"><span>Adres</span><b>Caferağa, Kadıköy</b></div>
+            <div class="service"><span>Modem</span><b>Çevrimiçi</b></div>
+            <div class="service"><span>Statik IP</span><b>Yok</b></div>
+          </section>
+        </div>
+        <div class="banner">
+          <div>
+            <h2>200 Mbps’e geçin</h2>
+            <p>Nisan 2026’ya kadar ilk ay ücret alınmaz. Talep destek ekibine de iletilebilir.</p>
+          </div>
+          <a class="btn" href="/demo.html?sayfa=talep&konu=hiz">Başvur</a>
+        </div>
+      </section>
+
+      <section data-view="faturalar" hidden>
+        <form id="filterForm" class="toolbar">
+          <label>Fatura no
+            <input id="q" name="q" placeholder="F-2026-">
+          </label>
+          <label>Durum
+            <select id="durum" name="durum">
+              <option value="">Tümü</option>
+              <option value="bekliyor">Bekliyor</option>
+              <option value="gecikti">Gecikti</option>
+              <option value="odendi">Ödendi</option>
+            </select>
+          </label>
+          <button type="submit">Listele</button>
+        </form>
+        <section class="panel">
+          <div class="split" style="margin-bottom: 8px">
+            <h2>Kayıtlar</h2>
+            <span id="filterCount" class="muted">6 kayıt</span>
+          </div>
+          <table id="invoiceTable">
+            <thead>
+              <tr>
+                <th>Fatura no</th>
+                <th>Dönem</th>
+                <th>Son ödeme</th>
+                <th class="num">Tutar</th>
+                <th>Durum</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-no="F-2026-1201" data-donem="Aralık 2026" data-tutar="658,40 TL" data-status="bekliyor">
+                <td>F-2026-1201</td><td>Aralık 2026</td><td>20.12.2026</td><td class="num">658,40 TL</td>
+                <td><span class="pill wait">Bekliyor</span></td>
+                <td><a class="btn" href="/demo.html?sayfa=odeme&no=F-2026-1201">Öde</a></td>
+              </tr>
+              <tr data-no="F-2026-1102" data-donem="Kasım 2026" data-tutar="624,80 TL" data-status="odendi">
+                <td>F-2026-1102</td><td>Kasım 2026</td><td>20.11.2026</td><td class="num">624,80 TL</td>
+                <td><span class="pill ok">Ödendi</span></td><td class="muted">Dekont kesildi</td>
+              </tr>
+              <tr data-no="F-2026-1008" data-donem="Ekim 2026" data-tutar="611,15 TL" data-status="odendi">
+                <td>F-2026-1008</td><td>Ekim 2026</td><td>20.10.2026</td><td class="num">611,15 TL</td>
+                <td><span class="pill ok">Ödendi</span></td><td class="muted">Dekont kesildi</td>
+              </tr>
+              <tr data-no="F-2026-0904" data-donem="Eylül 2026" data-tutar="590,00 TL" data-status="odendi">
+                <td>F-2026-0904</td><td>Eylül 2026</td><td>20.09.2026</td><td class="num">590,00 TL</td>
+                <td><span class="pill ok">Ödendi</span></td><td class="muted">Dekont kesildi</td>
+              </tr>
+              <tr data-no="F-2026-0812" data-donem="Ağustos 2026" data-tutar="574,30 TL" data-status="gecikti">
+                <td>F-2026-0812</td><td>Ağustos 2026</td><td>20.08.2026</td><td class="num">574,30 TL</td>
+                <td><span class="pill bad">Gecikti</span></td>
+                <td><a class="btn" href="/demo.html?sayfa=odeme&no=F-2026-0812">Öde</a></td>
+              </tr>
+              <tr data-no="F-2026-0701" data-donem="Temmuz 2026" data-tutar="560,90 TL" data-status="odendi">
+                <td>F-2026-0701</td><td>Temmuz 2026</td><td>20.07.2026</td><td class="num">560,90 TL</td>
+                <td><span class="pill ok">Ödendi</span></td><td class="muted">Dekont kesildi</td>
+              </tr>
+            </tbody>
+          </table>
+          <p id="filterEmpty" class="muted" hidden>Bu filtreye uyan fatura yok.</p>
+        </section>
+      </section>
+
+      <section data-view="odeme" hidden>
+        <div class="grid">
+          <form id="payForm" class="panel">
+            <h2>Ödeme</h2>
+            <p class="lede muted" style="margin-top:8px">Kart numarası istenmez. Destek ekibi bu formu sizin yerinize doldurabilir.</p>
+            <div class="service"><span>Fatura</span><b id="payNo">F-2026-1201</b></div>
+            <div class="service"><span>Dönem</span><b id="payDonem">Aralık 2026</b></div>
+            <div class="service"><span>Tutar</span><b id="payTutar">658,40 TL</b></div>
+            <label>Ödeme yöntemi
+              <select name="yontem" required>
+                <option value="">Seçin</option>
+                <option>Havale / EFT</option>
+                <option>Otomatik ödeme talimatı</option>
+                <option>Kayıtlı kart (demo)</option>
+              </select>
+            </label>
+            <label>Dekont açıklaması
+              <input name="aciklama" placeholder="İsteğe bağlı">
+            </label>
+            <label class="row"><input id="payOk" type="checkbox" name="onay"> Tutarı ve yöntemi onaylıyorum</label>
+            <button type="submit">Ödemeyi al</button>
+            <div id="payMsg" class="msg" role="status"></div>
+          </form>
+          <section class="panel">
+            <h3>Havale bilgisi</h3>
+            <div class="service"><span>Alıcı</span><b>KuzeyNet İletişim A.Ş.</b></div>
+            <div class="service"><span>IBAN</span><b>TR12 0006 2000 1234 0006 4829 10</b></div>
+            <div class="service"><span>Açıklama</span><b id="payRef">482910 / F-2026-1201</b></div>
+            <p class="muted">Ağustos faturası gecikmede. Önce onu kapatmak isterseniz listeden seçin.</p>
+            <a class="btn ghost" href="/demo.html?sayfa=faturalar">Fatura listesi</a>
+          </section>
+        </div>
+      </section>
+
+      <section data-view="profil" hidden>
+        <form id="profileForm" class="panel" style="max-width: 760px">
+          <h2>İletişim bilgileri</h2>
+          <p class="lede muted" style="margin: 8px 0 4px">Fatura ve arıza bildirimleri bu kayda gider.</p>
+          <div class="two">
+            <label>Ad soyad
+              <input name="ad" value="Deniz Kaya" required>
+            </label>
+            <label>Cep telefonu
+              <input name="telefon" type="tel" value="0532 014 88 20" required>
+            </label>
+            <label>E-posta
+              <input name="eposta" type="email" value="deniz.kaya@ornek.net" required>
+            </label>
+            <label>İl
+              <select name="il">
+                <option>İstanbul</option>
+                <option>Ankara</option>
+                <option>İzmir</option>
+                <option>Bursa</option>
+                <option>Antalya</option>
+              </select>
+            </label>
+            <label>İlçe
+              <input name="ilce" value="Kadıköy" required>
+            </label>
+            <label>Posta kodu
+              <input name="pk" value="34710" inputmode="numeric">
+            </label>
+          </div>
+          <label>Açık adres
+            <textarea name="adres" required>Caferağa Mah. Moda Cad. No: 14 D: 5 Kadıköy / İstanbul</textarea>
+          </label>
+          <label class="row"><input type="checkbox" name="epostaBildirim" checked> Fatura e-postası gelsin</label>
+          <label class="row"><input type="checkbox" name="sms" checked> Kesinti SMS’i gelsin</label>
+          <div class="split">
+            <button type="submit">Kaydet</button>
+            <span id="profileMsg" class="msg" role="status"></span>
+          </div>
+        </form>
+      </section>
+
+      <section data-view="talep" hidden>
+        <form id="ticketForm" class="panel" style="max-width: 760px">
+          <h2>Yeni destek talebi</h2>
+          <p class="lede muted" style="margin: 8px 0 4px">Kayıt açılır, ekip mesai içinde döner. Canlı yardım için sağ alttaki Destek al yeterlidir.</p>
+          <div class="two">
+            <label>Kategori
+              <select id="kategori" name="kategori" required>
+                <option value="">Seçin</option>
+                <option value="fatura">Fatura</option>
+                <option value="baglanti">Bağlantı sorunu</option>
+                <option value="nakil">Nakil</option>
+                <option value="hiz">Hız yükseltme</option>
+                <option value="diger">Diğer</option>
+              </select>
+            </label>
+            <label>Aranma saati
+              <select name="saat">
+                <option>Fark etmez</option>
+                <option>09:00–12:00</option>
+                <option>12:00–16:00</option>
+                <option>16:00–20:00</option>
+              </select>
+            </label>
+          </div>
+          <fieldset style="border: 0; padding: 0; margin: 0">
+            <legend class="hint" style="font-weight: 600; color: inherit; margin-bottom: 6px">Öncelik</legend>
+            <label class="row"><input type="radio" name="oncelik" value="normal" checked> Normal</label>
+            <label class="row"><input type="radio" name="oncelik" value="yuksek"> Yüksek — hat yok</label>
+          </fieldset>
+          <label>Konu
+            <input name="konu" placeholder="Kısaca ne oluyor?" required>
+          </label>
+          <label>Açıklama
+            <textarea name="aciklama" placeholder="Ne zaman başladı, modem ışıkları nasıl?" required></textarea>
+          </label>
+          <div class="split">
+            <button type="submit">Talebi gönder</button>
+            <span id="ticketMsg" class="msg" role="status"></span>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(location.search);
+      const known = ['giris', 'sifre', 'panel', 'faturalar', 'profil', 'talep', 'odeme'];
+      const titles = {
+        panel: ['Genel bakış', 'İyi günler, Deniz'],
+        faturalar: ['Faturalar', 'Fatura dökümü'],
+        profil: ['Hesap', 'İletişim bilgileri'],
+        talep: ['Destek', 'Yeni talep'],
+        odeme: ['Ödeme', 'Fatura ödemesi'],
+      };
+      const loggedIn = sessionStorage.getItem('kuzeynet-user') === '1';
+      let page = params.get('sayfa') || (loggedIn ? 'panel' : 'giris');
+      if (!known.includes(page)) page = loggedIn ? 'panel' : 'giris';
+      if (page !== 'giris' && page !== 'sifre' && !loggedIn) {
+        location.replace('/demo.html?sayfa=giris');
+        return;
+      }
+      if (page === 'giris' && loggedIn) {
+        location.replace('/demo.html?sayfa=panel');
+        return;
+      }
+
+      document.querySelectorAll('[data-view]').forEach(el => {
+        el.hidden = el.dataset.view !== page;
+      });
+      document.getElementById('shell').hidden = page === 'giris' || page === 'sifre';
+      document.querySelectorAll('[data-nav]').forEach(a => {
+        a.classList.toggle('active', a.dataset.nav === page);
+      });
+      if (titles[page]) {
+        document.getElementById('crumb').textContent = titles[page][0];
+        document.getElementById('pageTitle').textContent = titles[page][1];
+        document.title = titles[page][1] + ' · KuzeyNet';
+      } else {
+        document.title = (page === 'sifre' ? 'Şifre yenileme' : 'Giriş') + ' · KuzeyNet';
+      }
+      const no = sessionStorage.getItem('kuzeynet-no');
+      if (no) document.getElementById('custNo').textContent = 'Müşteri ' + no;
+
+      document.getElementById('logout').addEventListener('click', () => {
+        sessionStorage.removeItem('kuzeynet-user');
+        sessionStorage.removeItem('kuzeynet-no');
+      });
+
+      document.getElementById('loginForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const data = new FormData(e.target);
+        const musteri = String(data.get('musteri') || '').trim();
+        const password = String(data.get('password') || '');
+        const msg = document.getElementById('loginMsg');
+        if (!/^\d{5,8}$/.test(musteri) || password.length < 4) {
+          msg.textContent = 'Müşteri no 5–8 hane, şifre en az 4 karakter olmalı.';
+          return;
+        }
+        sessionStorage.setItem('kuzeynet-user', '1');
+        sessionStorage.setItem('kuzeynet-no', musteri);
+        location.href = '/demo.html?sayfa=panel';
+      });
+
+      document.getElementById('resetForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const data = new FormData(e.target);
+        const msg = document.getElementById('resetMsg');
+        const tel = String(data.get('telefon') || '').replace(/\D/g, '');
+        if (tel.length < 10) {
+          msg.className = 'msg bad';
+          msg.textContent = 'Cep telefonunu baştan kontrol edin.';
+          return;
+        }
+        msg.className = 'msg ok';
+        msg.textContent = 'Demo: ' + data.get('musteri') + ' için yenileme kodu oluşturuldu. Girişe dönebilirsiniz.';
+      });
+
+      function applyFilter() {
+        const q = document.getElementById('q').value.trim().toLowerCase();
+        const durum = document.getElementById('durum').value;
+        let n = 0;
+        document.querySelectorAll('#invoiceTable tbody tr').forEach(tr => {
+          const ok = (!q || tr.dataset.no.toLowerCase().includes(q)) && (!durum || tr.dataset.status === durum);
+          tr.hidden = !ok;
+          if (ok) n += 1;
+        });
+        document.getElementById('filterCount').textContent = n + ' kayıt';
+        document.getElementById('filterEmpty').hidden = n !== 0;
+      }
+      document.getElementById('filterForm').addEventListener('submit', e => {
+        e.preventDefault();
+        applyFilter();
+      });
+      if (params.get('durum')) {
+        document.getElementById('durum').value = params.get('durum');
+        applyFilter();
+      }
+
+      if (page === 'odeme') {
+        const invoiceNo = params.get('no') || 'F-2026-1201';
+        const row = document.querySelector('#invoiceTable tr[data-no="' + invoiceNo + '"]');
+        if (row) {
+          document.getElementById('payNo').textContent = row.dataset.no;
+          document.getElementById('payDonem').textContent = row.dataset.donem;
+          document.getElementById('payTutar').textContent = row.dataset.tutar;
+          document.getElementById('payRef').textContent = (no || '482910') + ' / ' + row.dataset.no;
+        }
+      }
+      document.getElementById('payForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const msg = document.getElementById('payMsg');
+        if (!document.getElementById('payOk').checked) {
+          msg.className = 'msg bad';
+          msg.textContent = 'Devam etmek için onay kutusunu işaretleyin.';
+          return;
+        }
+        msg.className = 'msg ok';
+        msg.textContent = document.getElementById('payNo').textContent + ' için ödeme alındı. Dekont e-postaya yazıldı.';
+      });
+
+      document.getElementById('profileForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const msg = document.getElementById('profileMsg');
+        msg.className = 'msg ok';
+        msg.textContent = 'Bilgiler kaydedildi.';
+      });
+
+      const konu = params.get('konu');
+      if (konu) {
+        const kategori = document.getElementById('kategori');
+        if ([...kategori.options].some(o => o.value === konu)) kategori.value = konu;
+      }
+      document.getElementById('ticketForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const msg = document.getElementById('ticketMsg');
+        const n = 24000 + Math.floor(Math.random() * 500);
+        msg.className = 'msg ok';
+        msg.textContent = 'Talep KN-' + n + ' açıldı.';
+      });
+    })();
+  </script>
+  <script src="http://localhost:3000/client.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Web Destek kurulumu: bu dosyayı bir klasöre koyup `docker compose up -d` çalıştırın.
+# Sonra `docker compose logs` çıktısındaki kurulum linkini tarayıcıda açın.
+services:
+  web-destek:
+    image: ghcr.io/canzz0/web-destek:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
