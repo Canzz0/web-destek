@@ -224,9 +224,10 @@ const routes = {
 
   // Staff enters the code, optionally from a card. Each code can be joined only once.
   'POST /api/join': staffRoute(async ({ res, body, staff, token }) => {
+    const card = body.cardId ? await board.get(Number(body.cardId)) : null;
+    // Checked after the card lookup, so two staff joining the same code at once cannot both claim it.
     const session = sessions.get(body.code);
     if (!session || session.joined) return sendJson(res, 404, { error: 'Kod geçersiz veya kullanılmış' });
-    const card = body.cardId ? await board.get(Number(body.cardId)) : null;
     session.joined = true;
     session.adminToken = token;
     session.staff = staff;
