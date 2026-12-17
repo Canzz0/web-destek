@@ -7,6 +7,7 @@ const STATUSES = ['yeni', 'yapiliyor', 'bekliyor', 'cozuldu'];
 const KINDS = ['gorev', 'hata', 'talep'];
 const SOURCES = ['elle', 'api', 'glitchback'];
 const RESOLVED_DAYS_ON_BOARD = 30;
+const MAX_PAYLOAD = 100000;
 
 class BoardError extends Error {}
 
@@ -143,7 +144,9 @@ async function get(id) {
 async function ingest({ title, message, kind = 'hata', source = 'api', fingerprint, details, customer }) {
   check(title?.trim(), 'Başlık gerekli');
   const print = String(fingerprint || crypto.createHash('sha256').update(`${source}|${kind}|${title.trim()}`).digest('hex')).slice(0, 64);
-  const payload = JSON.stringify({ message, details, customer }).slice(0, 100000);
+  let payload = JSON.stringify({ message, details, customer });
+  // Cut long payloads in a way that stays valid JSON, so the card can still be opened.
+  if (payload.length > MAX_PAYLOAD) payload = JSON.stringify({ truncated: true, text: payload.slice(0, MAX_PAYLOAD) });
   const existing = await db.repo('Card').findOneBy({ fingerprint: print });
   if (!existing) {
     try {

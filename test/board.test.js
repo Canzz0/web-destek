@@ -91,3 +91,9 @@ test('a resolved error that happens again is reopened with a note', async () => 
   assert.strictEqual(card.resolvedAt, null);
   assert.match(card.comments.at(-1).body, /tekrar oluştu/);
 });
+
+test('a very long error payload is cut but stays readable', async () => {
+  const { id } = await board.ingest({ title: 'Uzun hata', message: 'x'.repeat(200000) });
+  const payload = JSON.parse((await board.get(id)).lastPayload);
+  assert.strictEqual(payload.truncated, true);
+});

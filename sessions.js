@@ -15,7 +15,8 @@ function init(liveDir, target) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
-const writeLine = (file, data) => fs.appendFileSync(file, JSON.stringify({ time: new Date().toISOString(), ...data }) + '\n');
+const writeLine = (file, data, time = new Date()) => fs.appendFileSync(file, JSON.stringify({ time: time.toISOString(), ...data }) + '\n');
+const readLines = file => fs.readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line));
 
 // The first line describes the session, so a file left behind by a crash can still be recorded.
 function start({ code, staffId, cardId, customerInfo }) {
@@ -30,12 +31,11 @@ function step(file, data) {
 }
 
 async function end(file, endedBy) {
-  writeLine(file, { event: 'session-ended', endedBy });
-  const lines = fs.readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line));
-  const first = lines[0];
-  const last = lines.at(-1);
+  const first = readLines(file)[0];
+  // An unfinished session ends at its last recorded step, not when the server came back.
+  const endedAt = endedBy === 'yarim' ? new Date(readLines(file).at(-1).time) : new Date();
+  writeLine(file, { event: 'session-ended', endedBy }, endedAt);
   const startedAt = new Date(first.time);
-  const endedAt = new Date(last.time);
   const key = `oturumlar/${first.time.slice(0, 10)}/${path.basename(file)}`;
   await storage.put(key, file);
   await db.repo('SupportSession').insert({

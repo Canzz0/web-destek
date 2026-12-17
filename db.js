@@ -18,7 +18,8 @@ const DEFAULT_PORTS = { postgres: 5432, mysql: 3306, mssql: 1433 };
 const column = (name, type, extra) => ({ name, type, ...extra });
 const optional = { nullable: true };
 
-const entities = [
+// MSSQL drops milliseconds from plain Date columns, so it gets datetime2 (as in its migration).
+const buildEntities = dateType => [
   new EntitySchema({
     name: 'Staff',
     tableName: 'staff',
@@ -26,8 +27,8 @@ const entities = [
       id: column('id', String, { primary: true }),
       name: column('name', String),
       active: column('active', Boolean),
-      firstSeenAt: column('first_seen_at', Date),
-      lastSeenAt: column('last_seen_at', Date),
+      firstSeenAt: column('first_seen_at', dateType),
+      lastSeenAt: column('last_seen_at', dateType),
     },
   }),
   new EntitySchema({
@@ -43,15 +44,15 @@ const entities = [
       source: column('source', String),
       fingerprint: column('fingerprint', String, optional),
       occurrenceCount: column('occurrence_count', Number),
-      firstSeenAt: column('first_seen_at', Date),
-      lastSeenAt: column('last_seen_at', Date),
+      firstSeenAt: column('first_seen_at', dateType),
+      lastSeenAt: column('last_seen_at', dateType),
       lastPayload: column('last_payload', String, optional),
       customerInfo: column('customer_info', String, optional),
       assigneeId: column('assignee_id', String, optional),
       createdBy: column('created_by', String, optional),
-      createdAt: column('created_at', Date),
-      updatedAt: column('updated_at', Date),
-      resolvedAt: column('resolved_at', Date, optional),
+      createdAt: column('created_at', dateType),
+      updatedAt: column('updated_at', dateType),
+      resolvedAt: column('resolved_at', dateType, optional),
     },
   }),
   new EntitySchema({
@@ -62,7 +63,7 @@ const entities = [
       cardId: column('card_id', Number),
       staffId: column('staff_id', String, optional),
       body: column('body', String),
-      createdAt: column('created_at', Date),
+      createdAt: column('created_at', dateType),
     },
   }),
   new EntitySchema({
@@ -74,8 +75,8 @@ const entities = [
       cardId: column('card_id', Number, optional),
       staffId: column('staff_id', String),
       customerInfo: column('customer_info', String, optional),
-      startedAt: column('started_at', Date),
-      endedAt: column('ended_at', Date),
+      startedAt: column('started_at', dateType),
+      endedAt: column('ended_at', dateType),
       durationSec: column('duration_sec', Number),
       endedBy: column('ended_by', String),
       detailKey: column('detail_key', String, optional),
@@ -96,7 +97,7 @@ function createDataSource(db) {
     username: db.username,
     password: db.password,
     database: db.database,
-    entities,
+    entities: buildEntities(db.type === 'mssql' ? 'datetime2' : Date),
     migrations: MIGRATIONS[db.type],
     synchronize: false,
     // MySQL 8's default login needs the server's key when the connection has no TLS.

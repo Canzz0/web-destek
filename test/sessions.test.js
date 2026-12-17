@@ -48,9 +48,14 @@ test('sessions can be listed by staff and card', async () => {
 test('a session left running by a crash is recorded as unfinished on startup', async () => {
   const file = sessionLog.start({ code: '111111', staffId: 'ayse' });
   sessionLog.step(file, { event: 'page', url: 'https://firma.com' });
+  const lastStep = JSON.parse(fs.readFileSync(file, 'utf8').trim().split('\n').at(-1)).time;
+  await new Promise(resolve => setTimeout(resolve, 1100));
   await sessionLog.recover();
   const [row] = await sessionLog.list({ staffId: 'ayse' });
   assert.deepStrictEqual([row.code, row.endedBy], ['111111', 'yarim']);
+  // The time the server was down is not counted.
+  assert.strictEqual(new Date(row.endedAt).toISOString(), lastStep);
+  assert.strictEqual(row.durationSec, 0);
   assert.deepStrictEqual(fs.readdirSync(liveDir), []);
 });
 
