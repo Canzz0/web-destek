@@ -183,9 +183,9 @@ const routes = {
 const server = http.createServer(async (req, res) => {
   // client.js runs on your own site, which may be on another domain.
   const origin = req.headers.origin;
-  if (!isAllowedOrigin(origin, req.headers.host)) return sendJson(res, 403, { error: 'origin not allowed' });
   res.setHeader('Access-Control-Allow-Origin', origin || '*');
   res.setHeader('Vary', 'Origin');
+  if (!isAllowedOrigin(origin, req.headers.host)) return sendJson(res, 403, { error: 'origin not allowed' });
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') return res.end();
 

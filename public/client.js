@@ -91,6 +91,7 @@
   // ---------- Session lifecycle ----------
   async function start() {
     const res = await fetch(SERVER + '/api/session', { method: 'POST' });
+    if (!res.ok) return console.error('Web Destek:', (await res.json()).error, '- site adresi kurulumda izinli sitelere eklenmeli');
     session = await res.json();
     saveSession();
     connect();
