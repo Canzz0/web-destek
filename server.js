@@ -14,6 +14,8 @@ const STAFF_TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const RRWEB_DIR = path.join(__dirname, 'node_modules/rrweb/dist');
 const VENDOR_FILES = { '/rrweb.min.js': 'rrweb.min.js', '/rrweb.min.css': 'rrweb.min.css' };
+// Each module has its own embed script; all of them are panel.js, which picks the module by file name.
+const MODULE_SCRIPTS = ['/pano.js', '/destek.js', '/oturumlar.js', '/personel.js'];
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const AUDIT_ACTIONS = ['consent', 'page', 'click', 'input', 'navigate'];
@@ -174,7 +176,8 @@ function endSession(code, endedBy) {
 }
 
 function serveStatic(req, res) {
-  const urlPath = req.url.split('?')[0];
+  const requested = req.url.split('?')[0];
+  const urlPath = MODULE_SCRIPTS.includes(requested) ? '/panel.js' : requested;
   const filePath = VENDOR_FILES[urlPath]
     ? path.join(RRWEB_DIR, VENDOR_FILES[urlPath])
     : path.join(PUBLIC_DIR, urlPath === '/' ? 'kurulum.html' : urlPath);

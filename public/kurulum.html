@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Web Destek · Kurulum</title>
   <style>
-    :root { --bg: #101114; --panel: #181b21; --line: #2c313b; --text: #f3efe6; --muted: #a39e93; --accent: #e4b15a; --ink: #1a1408; --danger: #e15b4a; --ok: #8fd6ae; }
+    :root { --bg: #141518; --panel: #1d1f23; --line: #303238; --text: #f4f4f5; --muted: #a4a8b2; --accent: #f2b84b; --ink: #171717; --danger: #f47882; --ok: #65d6a0; }
     * { box-sizing: border-box; }
     body { margin: 0; color: var(--text); background: var(--bg); font: 15px/1.55 system-ui, sans-serif; }
     main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
@@ -20,10 +20,10 @@
     fieldset { display: grid; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 0; }
     legend { color: var(--text); padding: 0 6px; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    input, select, textarea { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0e1014; color: var(--text); }
+    input, select, textarea { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #141518; color: var(--text); }
     button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 10px 14px; background: var(--accent); color: var(--ink); cursor: pointer; }
     .error { color: #ffb4aa; min-height: 1em; margin: 0; }
-    .secret { font-family: ui-monospace, monospace; font-size: 14px; word-break: break-all; background: #0e1014; border: 1px solid var(--accent); border-radius: 8px; padding: 12px; color: var(--text); }
+    .secret { font-family: ui-monospace, monospace; font-size: 14px; word-break: break-all; background: #141518; border: 1px solid var(--accent); border-radius: 8px; padding: 12px; color: var(--text); }
     .warn { color: #ffd0a0; }
     .snippet { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 10px 0; }
     .snippet header { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 6px 12px; background: #1c2027; font-size: 13px; color: var(--muted); }
@@ -147,37 +147,39 @@ static string WebDestekToken(string kullaniciAdi, string adSoyad)
 
     <p>JWT kütüphanesi kullanamıyorsanız eski yöntem de çalışır: backend'iniz <code>POST /api/staff-token</code> adresine <code>{"secret", "staff", "name"}</code> gönderir ve dönen <code>token</code>'ı kullanır. Bu token'lar sunucu yeniden başlayınca geçersiz olur. İsteğe bağlı <code>expiresIn</code> (saniye) ile daha kısa süreli token alınabilir, örneğin yazılım sağlayıcınızın destek ekibine geçici erişim için.</p>
 
-    <h2>3. Panoyu personel programınızda gösterin</h2>
-    <p>Pano, personelin göreceği sayfada bir kutu içinde açılır. İş kartları, oturum geçmişi ve personel listesi buradadır; personel karttan ya da <b>Kodla bağlan</b> ile müşterinin ekranına geçer. Ayarlar (hepsi isteğe bağlı):</p>
+    <h2>3. İstediğiniz modülleri personel programınıza ekleyin</h2>
+    <p>Dört modül birbirinden bağımsızdır, sadece kullandıklarınızı kendi menünüzde istediğiniz sayfaya koyun: <b>Pano</b> (<code>pano.js</code>), <b>Kodla bağlan</b> (<code>destek.js</code>), <b>Oturumlar</b> (<code>oturumlar.js</code>), <b>Personel</b> (<code>personel.js</code>). npm'de hepsi tek pakettir: <code>npm install web-destek</code>. Ayarlar (hepsi isteğe bağlı):</p>
     <ul>
       <li><code>data-lang</code>: <code>tr</code> veya <code>en</code></li>
       <li><code>data-theme</code>: <code>dark</code> (varsayılan), <code>light</code> veya <code>auto</code> (personelin sistem ayarını izler)</li>
       <li><code>data-accent</code>: ana renk, örneğin <code>#2563eb</code></li>
       <li><code>data-height</code>: verilmezse kutu içeriğin yüksekliğine göre kendiliğinden ayarlanır</li>
-      <li><code>data-links</code>: canlı destekte hızlı sayfa butonları, örneğin <code>{"Faturalar":"/faturalar"}</code></li>
-      <li><code>data-view</code>: <code>pano</code>; yazılmazsa sadece canlı destek ekranı açılır</li>
+      <li><code>data-links</code>: kodla bağlan ekranında hızlı sayfa butonları, örneğin <code>{"Faturalar":"/faturalar"}</code></li>
+      <li><code>data-support="off"</code>: panoda canlı destek düğmelerini gizler</li>
     </ul>
     <p>Aynı <code>data-lang</code>, <code>data-theme</code> ve <code>data-accent</code> ayarları 1. adımdaki <code>client.js</code> etiketinde de çalışır (müşterinin gördüğü <b>Destek al</b> kutusu).</p>
 
-    <textarea class="snip" data-title="HTML (sunucuda üretilen sayfalar: PHP, .NET MVC…)" hidden><script src="{{URL}}/panel.js" data-view="pano" data-lang="tr" data-theme="light" data-accent="#2563eb"
-  data-token="<?= webDestekToken($personel) ?>"></script></textarea>
+    <textarea class="snip" data-title="HTML (sunucuda üretilen sayfalar: PHP, .NET MVC…): her modül tek satır" hidden><!-- Pano sayfanızda -->
+<script src="{{URL}}/pano.js" data-token="<?= webDestekToken($personel) ?>" data-theme="light"></script>
 
-    <textarea class="snip" data-title="Next.js: sadece personelin görebildiği bir sayfa (Server Component)" hidden>import jwt from 'jsonwebtoken';
+<!-- Canlı destek sayfanızda -->
+<script src="{{URL}}/destek.js" data-token="<?= webDestekToken($personel) ?>" data-theme="light"></script>
 
-export default async function DestekPage() {
-  const personel = await girisYapmisPersonel(); // kendi oturum kontrolünüz
-  const token = jwt.sign({ staff: personel.kullaniciAdi, name: personel.adSoyad }, process.env.WEB_DESTEK_SECRET!, { expiresIn: '8h' });
-  return <iframe src={`{{URL}}/pano.html#token=${token}&lang=tr&theme=light`} style={{ width: '100%', height: 720, border: 0 }} />;
-}</textarea>
+<!-- İsterseniz -->
+<script src="{{URL}}/oturumlar.js" data-token="<?= webDestekToken($personel) ?>"></script>
+<script src="{{URL}}/personel.js" data-token="<?= webDestekToken($personel) ?>"></script></textarea>
 
-    <textarea class="snip" data-title="Angular, React, Vue: backend'inizde token döndüren bir uç nokta yazın, sonra iframe'i gösterin" hidden>// Backend (örnek Express): sadece giriş yapmış personele açık
-app.post('/api/destek-token', personelGirisiGerekli, (req, res) => {
-  res.json({ token: webDestekToken(req.personel) });
-});
+    <textarea class="snip" data-title="npm (Next.js, Angular, React, Vue): npm install web-destek" hidden>import { pano, destek, oturumlar, personel } from 'web-destek';
 
-// Ön yüz
+// Token'ı backend'inizdeki, sadece giriş yapmış personele açık bir uçtan alın.
 const { token } = await (await fetch('/api/destek-token', { method: 'POST' })).json();
-iframe.src = `{{URL}}/pano.html#token=${token}&lang=tr&theme=light`;</textarea>
+
+const modul = pano(document.getElementById('pano'), { server: '{{URL}}', token, lang: 'tr', theme: 'light' });
+// Sayfadan çıkarken: modul.destroy();</textarea>
+
+    <textarea class="snip" data-title="Backend: token döndüren uç nokta (örnek Express)" hidden>app.post('/api/destek-token', personelGirisiGerekli, (req, res) => {
+  res.json({ token: webDestekToken(req.personel) });
+});</textarea>
 
     <h2>4. Hataları karta dönüştürün (isteğe bağlı)</h2>
     <p>Backend'iniz yakaladığı hataları bu uca gönderirse panoda <b>Yeni</b> sütununda kart açılır. Aynı hata tek kartta toplanır ve sayacı artar; çözülmüş bir hata tekrar gelirse kart yeniden açılır. Hangi hataların aynı sayılacağını <code>fingerprint</code> ile siz belirleyebilirsiniz; vermezseniz başlıktan üretilir. <code>kind</code>: <code>hata</code> (varsayılan) veya <code>talep</code>. <code>details</code> serbest bir JSON nesnesidir. Bu istek de <b>sadece backend'den</b> yapılmalı.</p>

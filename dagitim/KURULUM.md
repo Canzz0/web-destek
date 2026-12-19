@@ -9,7 +9,7 @@ Kurulum dört adımdır, beşincisi isteğe bağlıdır:
 1. Sunucuyu Docker ile çalıştırın.
 2. Kurulum sihirbazını tamamlayın.
 3. Müşteri sitenize tek satır script ekleyin.
-4. Personel programınıza panoyu ekleyin.
+4. Personel programınıza istediğiniz modülleri ekleyin (pano, kodla bağlan, oturumlar, personel).
 5. Uygulama hatalarınızı panoya gönderin.
 
 ## Gereksinimler
@@ -150,7 +150,7 @@ Sayfa yenilenmeden çalışan sitelerde (Next.js, Angular, React, Vue) sayfa ge�
   ```
 - Bir alana `data-destek-gizle` eklerseniz, personelin o alana yazdığı değer kayıtlara `[gizli]` olarak geçer.
 
-## 4. Personel programınıza panoyu ekleyin
+## 4. Personel programınıza modülleri ekleyin
 
 Personeliniz kendi programınıza kendi kullanıcı adı ve şifresiyle giriş yapar. Web Destek için ayrı bir şifre yoktur. Bunun yerine backend'iniz, giriş yapmış personel için gizli anahtarla imzalı bir **token** üretir ve panoyu bu token ile açar. Panoya kimin gireceğine sizin sisteminiz karar verir: geçerli token'ı olmayan hiçbir istek kabul edilmez.
 
@@ -223,36 +223,56 @@ curl -X POST https://destek.firmaniz.com/api/staff-token \
 
 Cevap: `{"token":"…","expiresIn":28800}`
 
-### 4b. Panoyu gösterin
+### 4b. İstediğiniz modülleri ekleyin
 
-Panoyu sadece personelin görebildiği bir sayfaya koyun. Panoda iş kartları, oturum geçmişi ve personel listesi vardır. Personel karttaki **Müşteriye bağlan** ya da üstteki **Kodla bağlan** ile canlı destek ekranına geçer.
+Web Destek dört ayrı modülden oluşur. Hepsi birbirinden bağımsızdır: sadece kullandıklarınızı, kendi menünüzde istediğiniz sayfaya koyarsınız. Web Destek kendi menüsünü çizmez.
 
-**Sunucuda üretilen sayfalar (PHP, .NET MVC…)**:
+| Modül | Script | npm | İçinde |
+|---|---|---|---|
+| Pano | `pano.js` | `pano()` | İş kartları (Yeni, Yapılıyor, Bekliyor, Çözüldü), kart detayı, karttan **Müşteriye bağlan** |
+| Kodla bağlan | `destek.js` | `destek()` | Müşterinin 6 haneli koduyla canlı destek ekranı |
+| Oturumlar | `oturumlar.js` | `oturumlar()` | Geçmiş destek oturumları ve detayları |
+| Personel | `personel.js` | `personel()` | Personel listesi, aktif/pasif |
+
+Modülleri sadece personelin görebildiği sayfalara koyun. Hepsi aynı token ile açılır.
+
+**Script ile (PHP, .NET MVC, düz HTML…)**: Her modül tek satırdır. Örneğin sadece pano:
 
 ```html
-<script src="https://destek.firmaniz.com/panel.js"
-  data-view="pano"
+<script src="https://destek.firmaniz.com/pano.js"
   data-token="<?= webDestekToken($personel) ?>"
   data-lang="tr"
-  data-theme="light"
-  data-accent="#2563eb"
+  data-theme="light"></script>
+```
+
+Sadece canlı destek isteyen bir firma yalnızca `destek.js` koyar:
+
+```html
+<script src="https://destek.firmaniz.com/destek.js"
+  data-token="<?= webDestekToken($personel) ?>"
   data-links='{"Faturalar":"/faturalar","Hesabım":"/hesap"}'></script>
 ```
 
-Ayarların hepsi isteğe bağlıdır:
+**npm ile (Next.js, Angular, React, Vue)**: Tek paket kurulur, her modül ayrı bir fonksiyondur:
 
-| Ayar | Açıklama |
-|---|---|
-| `data-view` | `pano` yazarsanız pano açılır. Yazmazsanız sadece canlı destek ekranı açılır. |
-| `data-lang` | `tr` (varsayılan) veya `en`. |
-| `data-theme` | `dark` (varsayılan), `light` veya `auto` (personelin sistem ayarını izler). |
-| `data-accent` | Ana renk, örneğin `#2563eb`. Düğme yazısının rengi otomatik seçilir. |
-| `data-height` | Verilmezse kutu içeriğin yüksekliğine göre kendiliğinden ayarlanır. Bütün sayfayı kaplaması için `100vh` yazın. |
-| `data-links` | Canlı destekte hızlı sayfa geçiş butonları. Adresler müşterinin sitesine göredir. |
+```
+npm install web-destek
+```
 
-`data-lang`, `data-theme` ve `data-accent` ayarları 3. adımdaki `client.js` etiketinde de çalışır ve müşterinin gördüğü **Destek al** kutusunu değiştirir. `client.js`'te `data-lang` verilmezse sayfanın kendi dili (`<html lang>`) kullanılır.
+```js
+import { pano, destek, oturumlar, personel } from 'web-destek';
 
-**Single page uygulamalar (Next.js, Angular, React, Vue)**: Backend'inizde, sadece giriş yapmış personele açık ve token döndüren bir uç nokta yazın. Ön yüz bu uçtan token'ı alıp iframe'i gösterir. Ayarlar iframe adresinin `#` kısmına yazılır:
+const { token } = await (await fetch('/api/destek-token', { method: 'POST' })).json();
+const modul = pano(document.getElementById('pano'), {
+  server: 'https://destek.firmaniz.com',
+  token,
+  lang: 'tr',
+  theme: 'light',
+});
+// Sayfadan çıkarken: modul.destroy();
+```
+
+Token'ı backend'inizde, sadece giriş yapmış personele açık bir uç noktadan verin:
 
 ```js
 // Backend (örnek Express)
@@ -261,35 +281,48 @@ app.post('/api/destek-token', personelGirisiGerekli, (req, res) => {
 });
 ```
 
-```html
-<iframe src="https://destek.firmaniz.com/pano.html#token=TOKEN&lang=tr&theme=light&accent=%232563eb"
-  style="width:100%;height:720px;border:0"></iframe>
-```
-
 Angular örneği:
 
 ```ts
-import { Component } from '@angular/core';
+import { Component, ElementRef, OnDestroy, viewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { pano, Modul } from 'web-destek';
 
 @Component({
-  selector: 'app-destek',
+  selector: 'app-pano',
   standalone: true,
-  template: `@if (url) { <iframe [src]="url" style="width:100%;height:720px;border:0"></iframe> }`,
+  template: `<div #kutu></div>`,
 })
-export class DestekComponent {
-  url?: SafeResourceUrl;
+export class PanoComponent implements OnDestroy {
+  kutu = viewChild.required<ElementRef<HTMLElement>>('kutu');
+  modul?: Modul;
 
-  constructor(http: HttpClient, sanitizer: DomSanitizer) {
+  constructor(http: HttpClient) {
     http.post<{ token: string }>('/api/destek-token', {}).subscribe(({ token }) => {
-      this.url = sanitizer.bypassSecurityTrustResourceUrl(`https://destek.firmaniz.com/pano.html#token=${token}&lang=tr&theme=light`);
+      this.modul = pano(this.kutu().nativeElement, { server: 'https://destek.firmaniz.com', token, theme: 'light' });
     });
+  }
+
+  ngOnDestroy() {
+    this.modul?.destroy();
   }
 }
 ```
 
-iframe örneklerinde sadece canlı destek ekranı için `pano.html` yerine `panel.html` yazın.
+Ayarların hepsi isteğe bağlıdır (script'te `data-…`, npm'de aynı adla seçenek):
+
+| Ayar | Açıklama |
+|---|---|
+| `lang` | `tr` (varsayılan) veya `en`. |
+| `theme` | `dark` (varsayılan), `light` veya `auto` (personelin sistem ayarını izler). |
+| `accent` | Ana renk, örneğin `#2563eb`. Düğme yazısının rengi otomatik seçilir. |
+| `height` | Verilmezse kutu modülün yüksekliğine göre kendiliğinden ayarlanır. Bütün sayfayı kaplaması için `100vh` yazın. |
+| `links` | Kodla bağlan: hızlı sayfa geçiş butonları. Adresler müşterinin sitesine göredir. |
+| `support` | Pano: canlı destek kullanmıyorsanız script'te `data-support="off"`, npm'de `support: false`. **Kodla bağlan** ve **Müşteriye bağlan** gizlenir. |
+
+`lang`, `theme` ve `accent` ayarları 3. adımdaki `client.js` etiketinde de çalışır ve müşterinin gördüğü **Destek al** kutusunu değiştirir. `client.js`'te `data-lang` verilmezse sayfanın kendi dili (`<html lang>`) kullanılır. npm ile müşteri sitesine eklemek için: `import { destekButonu } from 'web-destek'; destekButonu({ server: 'https://destek.firmaniz.com' });`
+
+Eski `panel.js` etiketi çalışmaya devam eder (`data-view="pano"` pano, yoksa kodla bağlan).
 
 Token süresi dolunca panoda "Oturum süresi doldu, paneli yenileyin" yazar. Sayfayı yenilemek yeni bir token üretir.
 
@@ -325,7 +358,7 @@ Node.js, PHP ve .NET için hazır hata yakalayıcı örnekleri sunucunuzun ana a
 
 1. Müşteri sitenizde sağ alttaki **Destek al** butonuna basar ve 6 haneli bir kod görür.
 2. Kodu destek personelinize söyler (telefon, WhatsApp vb.).
-3. Personel bir kartın içinden **Müşteriye bağlan**'a ya da panodaki **Kodla bağlan**'a basar, kodu yazıp **Bağlan**'a basar. Karttan açılan oturum o karta kaydedilir.
+3. Personel bir kartın içinden **Müşteriye bağlan**'a ya da panodaki veya ayrı eklenmiş **Kodla bağlan** ekranını açar, kodu yazıp **Bağlan**'a basar. Karttan açılan oturum o karta kaydedilir.
 4. Müşterinin ekranında **İzin ver / Reddet** sorusu çıkar.
 5. Müşteri izin verince personel sayfayı canlı görür, tıklar, yazar ve sayfa değiştirir. Müşteri, personelin imlecini kırmızı bir nokta olarak görür.
 6. İki taraf da istediği an **Bağlantıyı kes** ile oturumu bitirir.

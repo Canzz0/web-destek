@@ -36,11 +36,12 @@ Firma kurulumda üç şey yapar:
    → { "token": "...", "expiresIn": 28800 }
    ```
    ```html
-   <script src="https://destek.firma.com/panel.js"
+   <script src="https://destek.firma.com/destek.js"
      data-token="<token>"
      data-links='{"Faturalar":"/faturalar","Hesabım":"/hesap"}'
      data-height="720px"></script>
    ```
+   Modüller birbirinden bağımsızdır ve ortak menü yoktur: `pano.js`, `destek.js` (kodla bağlan), `oturumlar.js`, `personel.js`. Firma sadece kullandığını, kendi menüsünde istediği yere koyar. Aynı modüller npm'de tek pakettir (`paket/`, `npm install web-destek`): `pano()`, `destek()`, `oturumlar()`, `personel()`, müşteri sitesi için `destekButonu()`.
    `data-links` (panelde hızlı sayfa geçiş butonları) ve `data-height` isteğe bağlıdır. `STAFF_SECRET` asla tarayıcıya gönderilmez.
 
 Çalışan bir örnek `ornek-firma/` klasöründedir (ayrı portta çalışan bir firma sitesi ve backend'i).
@@ -88,12 +89,14 @@ Destek paneli (firmanın yönetim paneli içinde panel.js → panel.html + rrweb
 | `board.js` | Pano kuralları: personel, kartlar, yorumlar, hataların gruplanması (`ingest`). |
 | `sessions.js` | Oturum kaydı: süren oturumun adımları `data/oturumlar` altında JSON Lines dosyasına yazılır, bitince depoya gider ve veritabanına tek satır yazılır. |
 | `storage.js` | Detay dosyalarının deposu: S3 uyumlu (AWS, R2, MinIO) ya da yerel disk; okuma süreli bağlantıyla. |
-| `public/pano.html` | İş takip panosu: kartlar, kart detayı, oturumlar ve personel sekmeleri. |
-| `public/ui.js`, `public/ui.css` | Pano ve canlı destek ekranının ortak dil (TR/EN sözlüğü, `t()`), tema (açık/koyu, ana renk) ve iframe yüksekliği bildirimi. Ayarlar URL hash'inden gelir. |
+| `public/pano.html` | Pano modülü: kartlar ve kart detayı. Sekme veya menü yok. |
+| `public/oturumlar.html`, `public/personel.html` | Oturumlar ve personel modülleri, panodan bağımsız. |
+| `public/ui.js`, `public/ui.css` | Bütün modüllerin ortak dili (TR/EN, `t()`), teması (DESIGN.md renkleri, açık/koyu, ana renk), küçük yardımcıları (`api`, `el`, oturum tablosu) ve iframe yüksekliği bildirimi. Ayarlar URL hash'inden gelir. |
 | `test/` | `npm test` (Node'un kendi test aracı). Gerçek veritabanına karşı çalışır: `TEST_DB=postgres|mysql|mssql`, bağlantı `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`. `S3_ENDPOINT` ve `S3_BUCKET` verilirse S3 testi de çalışır. |
 | `public/client.js` | Firmanın sitesine eklenen script. Widget, kod alma, izin, rrweb kaydı, komutları uygulama, sayfa değişiminde oturumu sürdürme. |
-| `public/panel.js` | Firmanın yönetim paneline eklenen script. Panoyu (`data-view="pano"`) ya da sadece destek panelini iframe olarak gömer; token'ı ve `data-lang`, `data-theme`, `data-accent` ayarlarını URL hash'iyle geçirir (sunucuya gitmez). `data-height` yoksa iframe'i sayfanın yüksekliğine göre ayarlar. |
-| `public/panel.html` | Destek paneli. Kod girişi, canlı görüntü, uzaktan kontrol, hızlı sayfa geçişleri. |
+| `public/panel.js` | Firmanın yönetim paneline eklenen script. Sunucu bunu `pano.js`, `destek.js`, `oturumlar.js`, `personel.js` adlarıyla da verir; hangi modülün açılacağı dosya adından anlaşılır. Modülü iframe olarak gömer; token'ı ve `data-lang`, `data-theme`, `data-accent` ayarlarını URL hash'iyle geçirir (sunucuya gitmez). `data-height` yoksa iframe'i sayfanın yüksekliğine göre ayarlar. |
+| `public/panel.html` | Kodla bağlan modülü. Kod girişi, canlı görüntü, uzaktan kontrol, hızlı sayfa geçişleri. Yan menü yok, üstte ince araç çubuğu. |
+| `paket/` | npm paketi `web-destek`: her modül için ayrı fonksiyon, iframe'i firmanın verdiği elemana koyar. |
 | `public/kurulum.html` | İlk kurulum sihirbazı ve entegrasyon rehberi (sunucunun ana adresi). |
 | `Dockerfile` | İki aşamalı derleme: kod esbuild ile tek dosyaya paketlenip küçültülür, imajda sadece `server.js` (veritabanı sürücüleri dahil), `public/` ve rrweb dosyaları kalır. |
 | `docker-compose.yml` | Bizim için: kaynaktan derleyip çalıştırır (`build: .`), yanında Postgres (geliştirme için port açık). |
@@ -106,7 +109,7 @@ Ortam değişkenleri (isteğe bağlı, sihirbaz yerine): `PORT` (varsayılan `30
 
 Sürücü boyutu: üç veritabanı sürücüsü de esbuild paketinin içindedir (küçültülmüş hâlde `pg` ~85 KB, `mysql2` ~1,1 MB, `mssql` ~1,5 MB). TypeORM sürücüleri dinamik `require` ile yüklediği için `db.js` onları açıkça `require` edip `driver` seçeneğiyle verir.
 
-**Yerelde deneme:** `npm install`, `docker compose up -d postgres` ve `npm run demo`. Müşteri sitesi `http://localhost:4000/demo.html`, personel sayfası (pano) `http://localhost:4000/personel` (token otomatik alınır). `http://localhost:3000` destek sunucusunun kendisidir, ana sayfası entegrasyon rehberidir. Panel token olmadan doğrudan açılmaz.
+**Yerelde deneme:** `npm install`, `docker compose up -d postgres` ve `npm run demo`. Müşteri sitesi `http://localhost:4000/demo.html`, personel sayfası `http://localhost:4000/personel` (firmanın kendi menüsü, her bağlantı bir modül) (token otomatik alınır). `http://localhost:3000` destek sunucusunun kendisidir, ana sayfası entegrasyon rehberidir. Panel token olmadan doğrudan açılmaz.
 
 ## API
 
@@ -182,7 +185,7 @@ Bu satırlar ileride destek işini bir yapay zeka ajanına öğretmek/devretmek 
 
 **Gizlilik:** Şifre alanlarına personel zaten yazamaz. Kart numarası gibi alanlar (`autocomplete="cc-…"`), 10 ve üzeri rakamlı değerler (kart, TC kimlik no, telefon) ve `data-destek-gizle` işaretli alanlar `"[gizli]"` olarak yazılır. Müşterinin kendi yazdıkları kaydedilmez. Bu işlem satırlarını müşterinin tarayıcısı (`client.js`) gönderir.
 
-Okumak için: panodaki **Oturumlar** sekmesinde ya da kartta **Detay**.
+Okumak için: **Oturumlar** modülünde ya da kartta **Detay**.
 
 ## Güvenlik kuralları
 

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/ui.css">
+  <script src="/ui.js"></script>
+  <title>Oturumlar</title>
+  <style>
+    main { display: grid; gap: 12px; padding: 16px; }
+    .toolbar .field { flex-direction: row; display: flex; align-items: center; gap: 6px; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <h1>Oturumlar</h1>
+    <span class="spacer"></span>
+    <label class="field">Personel <select id="staff"><option value="">Hepsi</option></select></label>
+    <label class="field">Başlangıç <input type="date" id="from"></label>
+    <label class="field">Bitiş <input type="date" id="to"></label>
+  </div>
+  <main>
+    <p id="status" class="error" role="alert"></p>
+    <div id="list"></div>
+  </main>
+
+  <script>
+    let staff = [];
+    const staffName = id => staff.find(s => s.id === id)?.name || id;
+
+    async function load() {
+      const filter = new URLSearchParams();
+      if ($('staff').value) filter.set('staffId', $('staff').value);
+      if ($('from').value) filter.set('from', $('from').value);
+      if ($('to').value) filter.set('to', `${$('to').value}T23:59:59`);
+      try {
+        const sessions = await api('GET', `/api/sessions?${filter}`);
+        const filtered = filter.size > 0;
+        $('status').textContent = '';
+        $('list').replaceChildren(sessions.length ? sessionTable(sessions, staffName) : el('div', { className: 'empty' },
+          el('strong', {}, t('Henüz oturum yok')),
+          t(filtered ? 'Filtreye uyan oturum yok. Tarihi veya personeli değiştirin.' : 'Müşteriyle yapılan canlı destek oturumları burada listelenir.')));
+      } catch (err) {
+        $('status').textContent = err.message;
+      }
+    }
+
+    for (const id of ['staff', 'from', 'to']) $(id).onchange = load;
+
+    if (!token) {
+      $('status').textContent = t('Bu ekran doğrudan açılmaz, personel sayfasının içinden açılır');
+    } else {
+      // Staff names come with the board data; the sessions list only has their ids.
+      api('GET', '/api/board').then(data => {
+        staff = data.staff;
+        $('staff').append(...staff.map(s => el('option', { value: s.id }, s.name)));
+      }).catch(() => {}).finally(load);
+    }
+  </script>
+</body>
+</html>

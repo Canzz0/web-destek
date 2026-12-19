@@ -33,11 +33,16 @@
   // ---------- UI ----------
   const widget = document.createElement('div');
   widget.className = 'rr-block';
+  widget.setAttribute('role', 'region');
+  widget.setAttribute('aria-live', 'polite');
+  widget.setAttribute('aria-label', 'Web Destek');
+  const colors = dark
+    ? { surface: '#1d1f23', border: '#303238', text: '#f4f4f5', muted: '#a4a8b2', success: '#65d6a0', error: '#f47882', warn: '#f2b84b' }
+    : { surface: '#ffffff', border: '#e2e4e9', text: '#202228', muted: '#626873', success: '#16794b', error: '#b42335', warn: '#996000' };
   widget.style.cssText =
-    'position:fixed;right:20px;bottom:20px;z-index:2147483647;font:14px system-ui,sans-serif;' +
-    (dark ? 'background:#181b21;color:#f3efe6;border:1px solid #2c313b;' : 'background:#fff;color:#111;border:1px solid #ddd;') +
-    'border-radius:12px;padding:14px;' +
-    'box-shadow:0 6px 24px rgba(0,0,0,.15);min-width:220px;text-align:center';
+    'position:fixed;right:20px;bottom:20px;z-index:2147483647;font:14px/1.45 Inter,system-ui,sans-serif;' +
+    `background:${colors.surface};color:${colors.text};border:1px solid ${colors.border};` +
+    'border-radius:12px;padding:12px;box-shadow:0 8px 28px rgba(0,0,0,.18);min-width:220px;max-width:300px;text-align:center';
   document.body.appendChild(widget);
 
   const cursor = document.createElement('div');
@@ -47,10 +52,12 @@
     'border:2px solid #fff;box-shadow:0 0 0 2px #e11d48;pointer-events:none;z-index:2147483647;display:none';
   document.body.appendChild(cursor);
 
-  function button(label, onClick, color = accent) {
+  // Primary buttons use the site's accent colour; secondary ones are outlined.
+  function button(label, onClick, secondary) {
     const b = document.createElement('button');
     b.textContent = t(label);
-    b.style.cssText = `margin:4px;padding:8px 14px;border:0;border-radius:8px;background:${color};color:#fff;cursor:pointer;font:inherit`;
+    b.style.cssText = 'margin:4px;min-height:36px;padding:0 14px;border-radius:6px;cursor:pointer;font:inherit;font-weight:600;' +
+      (secondary ? `background:transparent;color:${colors.text};border:1px solid ${colors.border}` : `background:${accent};color:#fff;border:1px solid ${accent}`);
     b.onclick = onClick;
     return b;
   }
@@ -65,18 +72,18 @@
       widget.appendChild(button('Destek al', start));
       text.remove();
     } else if (state === 'waiting') {
-      text.innerHTML = `${t('Destek kodunuz:')}<div style="font-size:28px;font-weight:700;letter-spacing:4px;margin:6px 0">${session.code}</div>${t('Bu kodu destek ekibine söyleyin.')}`;
-      widget.appendChild(button('İptal', end, '#6b7280'));
+      text.innerHTML = `${t('Destek kodunuz:')}<div style="font:700 28px ui-monospace,Menlo,Consolas,monospace;letter-spacing:6px;margin:6px 0">${session.code}</div><span style="color:${colors.muted};font-size:13px">${t('Bu kodu destek ekibine söyleyin.')}</span>`;
+      widget.appendChild(button('İptal', end, true));
     } else if (state === 'consent') {
       text.textContent = t('Destek ekibi bu sayfayı görmek ve sizin yerinize işlem yapmak istiyor.');
-      widget.appendChild(button('İzin ver', allow, '#16a34a'));
-      widget.appendChild(button('Reddet', end, '#dc2626'));
+      widget.appendChild(button('Reddet', end, true));
+      widget.appendChild(button('İzin ver', allow));
     } else if (state === 'connected') {
-      text.innerHTML = `<span style="color:#16a34a">●</span> ${t('Destek ekibi bağlı')}`;
-      widget.appendChild(button('Bağlantıyı kes', end, '#dc2626'));
+      text.innerHTML = `<span style="color:${colors.success}">●</span> ${t('Destek ekibi bağlı')}`;
+      widget.appendChild(button('Bağlantıyı kes', end, true));
     } else if (state === 'reconnecting') {
-      text.innerHTML = `<span style="color:#d97706">●</span> ${t('Bağlantı koptu, yeniden bağlanılıyor…')}`;
-      widget.appendChild(button('Bağlantıyı kes', end, '#dc2626'));
+      text.innerHTML = `<span style="color:${colors.warn}">●</span> ${t('Bağlantı koptu, yeniden bağlanılıyor…')}`;
+      widget.appendChild(button('Bağlantıyı kes', end, true));
     }
   }
 

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/ui.css">
+  <script src="/ui.js"></script>
+  <title>Personel</title>
+  <style>
+    main { display: grid; gap: 12px; padding: 16px; }
+    main > p { margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <h1>Personel</h1>
+  </div>
+  <main>
+    <p class="muted">Personel, firmanızın sistemi onlar için ilk kez token aldığında buraya eklenir. Pasif personel atama listesinde görünmez.</p>
+    <p id="status" class="error" role="alert"></p>
+    <div id="list"></div>
+  </main>
+
+  <script>
+    function render(staff) {
+      if (!staff.length) return $('list').replaceChildren(el('div', { className: 'empty' }, el('strong', {}, t('Henüz personel yok'))));
+      const rows = staff.map(s => {
+        const box = el('input', { type: 'checkbox', checked: s.active });
+        box.setAttribute('aria-label', `${t('Aktif')}: ${s.name}`);
+        box.onchange = () => api('PATCH', '/api/staff', { id: s.id, active: box.checked }).catch(err => {
+          box.checked = !box.checked;
+          $('status').textContent = err.message;
+        });
+        return el('tr', {},
+          cell(t('Ad'), s.name),
+          cell(t('Kimlik'), el('span', { className: 'mono muted' }, s.id)),
+          cell(t('Son görülme'), formatTime(s.lastSeenAt)),
+          cell(t('Aktif'), box));
+      });
+      const head = el('thead', {}, el('tr', {}, ...['Ad', 'Kimlik', 'Son görülme', 'Aktif'].map(h => el('th', {}, t(h)))));
+      $('list').replaceChildren(el('div', { className: 'table-wrap' }, el('table', {}, head, el('tbody', {}, ...rows))));
+    }
+
+    if (!token) {
+      $('status').textContent = t('Bu ekran doğrudan açılmaz, personel sayfasının içinden açılır');
+    } else {
+      // The staff list comes with the board data.
+      api('GET', '/api/board').then(data => render(data.staff)).catch(err => { $('status').textContent = err.message; });
+    }
+  </script>
+</body>
+</html>
