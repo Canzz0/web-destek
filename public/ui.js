@@ -24,7 +24,7 @@
     'İstek başarısız': 'Request failed',
     'Bu pano doğrudan açılmaz, personel sayfasının içinden açılır': 'This board only opens inside your staff page',
     'Bu ekran doğrudan açılmaz, personel sayfasının içinden açılır': 'This view only opens inside your staff page',
-    'Kart yok': 'No cards', 'Henüz oturum yok': 'No sessions yet', 'Henüz personel yok': 'No staff yet',
+    'Kart yok': 'No cards', 'Henüz yorum yok.': 'No comments yet.', 'Henüz oturum yok': 'No sessions yet', 'Henüz personel yok': 'No staff yet',
     'Filtreye uyan oturum yok. Tarihi veya personeli değiştirin.': 'No sessions match. Change the dates or staff member.',
     'Müşteriyle yapılan canlı destek oturumları burada listelenir.': 'Live support sessions with customers are listed here.',
     'Kartı açmak için tıklayın veya Enter’a basın': 'Click or press Enter to open the card',

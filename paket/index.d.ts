@@ -23,4 +23,4 @@ export function pano(container: Element, options: ModulAyarlari): Modul;
 export function destek(container: Element, options: ModulAyarlari): Modul;
 export function oturumlar(container: Element, options: ModulAyarlari): Modul;
 export function personel(container: Element, options: ModulAyarlari): Modul;
-export function destekButonu(options: { server: string; lang?: 'tr' | 'en'; theme?: 'light' | 'dark' | 'auto'; accent?: string }): void;
+export function destekButonu(options: { server: string; container?: Element; label?: string; lang?: 'tr' | 'en'; theme?: 'light' | 'dark' | 'auto'; accent?: string; position?: 'right' | 'left'; zIndex?: number }): void;

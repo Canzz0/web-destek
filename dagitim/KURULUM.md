@@ -141,6 +141,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 Sayfa yenilenmeden çalışan sitelerde (Next.js, Angular, React, Vue) sayfa geçişleri de otomatik izlenir.
 
+Buton iki şekilde eklenebilir:
+
+- **Sabit (varsayılan)**: sağ altta küçük bir **Destek al** düğmesi olarak durur, yukarıdaki satır yeterli.
+- **Sayfada istediğiniz yerde**: script etiketine `data-inline` ekleyin; düğme etiketin bulunduğu yerde, sayfanın akışında çıkar (menüde, yardım sayfasında, bir formun yanında…). Kod ve izin penceresi yine köşede açılır.
+
+```html
+<p>Takıldınız mı? <script src="https://destek.firmaniz.com/client.js" data-inline></script></p>
+```
+
+npm ile: `destekButonu({ server: 'https://destek.firmaniz.com' })` sabit düğme, `destekButonu({ server: 'https://destek.firmaniz.com', container: document.getElementById('destek') })` verdiğiniz elemanın içinde düğme. Bir sayfada tek bir Destek al düğmesi olur.
+
+Basınca kod ve izin penceresi açılır. Sitenizin CSS'ine dokunmaz, sitenizin CSS'i de onu bozmaz. İsteğe bağlı ayarlar: `data-lang` (`tr`/`en`), `data-theme` (`light`, `dark`, `auto`), `data-accent` (markanızın rengi, örn. `#2563eb`; yazı rengi otomatik seçilir), `data-position` (`right` varsayılan, `left`), `data-z-index` (sitenizde üstte kalması gereken başka bir katman varsa), `data-label` (düğme yazısı, örn. `data-label="Canlı yardım"`; `data-label=""` yazarsanız sadece ikon görünür). npm'de aynısı `label` seçeneğidir.
+
 ### Gizlilik
 
 - Şifre alanları personele maskeli görünür. Personel şifre alanına yazamaz.
