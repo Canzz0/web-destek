@@ -32,7 +32,20 @@
     .assignee { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
     .dialog-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 16px 20px; border-bottom: 1px solid var(--border); }
     .dialog-head h2 { font-size: 18px; font-weight: 600; }
-    .dialog-body { display: grid; gap: 16px; padding: 20px; overflow: auto; }
+    #cardDialog { width: min(1040px, calc(100% - 24px)); }
+    #cardDialog.new { width: min(640px, calc(100% - 24px)); }
+    .dialog-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; max-height: calc(100vh - 100px); }
+    .dialog-main { display: grid; gap: 16px; align-content: start; padding: 20px; overflow: auto; min-width: 0; }
+    .dialog-side { display: flex; flex-direction: column; gap: 8px; padding: 20px; border-left: 1px solid var(--border); background: var(--bg); overflow: auto; min-width: 0; }
+    #cardDialog.new .dialog-body { grid-template-columns: 1fr; }
+    .dialog-side h3 { font-size: 14px; font-weight: 600; }
+    #cardComments { flex: 1; }
+    #cardComments:empty::before { content: attr(data-empty); color: var(--muted); font-size: 13px; }
+    @media (max-width: 760px) {
+      .dialog-body { grid-template-columns: 1fr; overflow: auto; }
+      .dialog-main, .dialog-side { overflow: visible; }
+      .dialog-side { border-left: 0; border-top: 1px solid var(--border); }
+    }
     #cardForm { display: grid; gap: 12px; }
     .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
     .row > .field { flex: 1 1 180px; }
@@ -65,39 +78,37 @@
       <button type="button" class="secondary" id="cardConnect">Müşteriye bağlan</button>
     </div>
     <div class="dialog-body">
-      <form id="cardForm">
-        <label class="field">Başlık <input id="cardTitle" required maxlength="300"></label>
-        <label class="field">Açıklama <textarea id="cardDescription" rows="4"></textarea></label>
-        <label class="field">Müşteri bilgisi (ad, müşteri no, telefon…) <input id="cardCustomer"></label>
-        <div class="row">
-          <label class="field">Durum <select id="cardStatus"></select></label>
-          <label class="field">Atanan <select id="cardAssignee"></select></label>
-        </div>
-        <div id="cardError" class="error" role="alert"></div>
-        <div class="actions">
-          <button type="button" class="secondary" id="cardClose">Kapat</button>
-          <button type="submit">Kaydet</button>
-        </div>
-      </form>
-      <div id="cardExtra" style="display:grid;gap:16px">
+      <div class="dialog-main">
+        <form id="cardForm">
+          <label class="field">Başlık <input id="cardTitle" required maxlength="300"></label>
+          <label class="field">Açıklama <textarea id="cardDescription" rows="4"></textarea></label>
+          <label class="field">Müşteri bilgisi (ad, müşteri no, telefon…) <input id="cardCustomer"></label>
+          <div class="row">
+            <label class="field">Durum <select id="cardStatus"></select></label>
+            <label class="field">Atanan <select id="cardAssignee"></select></label>
+          </div>
+          <div id="cardError" class="error" role="alert"></div>
+          <div class="actions">
+            <button type="button" class="secondary" id="cardClose">Kapat</button>
+            <button type="submit">Kaydet</button>
+          </div>
+        </form>
         <details id="cardOccurrence" class="hidden">
           <summary>Hata bilgisi</summary>
           <p class="muted" id="cardOccurrenceText"></p>
           <pre id="cardPayload"></pre>
         </details>
-        <section>
+        <section id="cardSessionsBox">
           <h3>Oturumlar</h3>
           <div id="cardSessions" class="muted"></div>
         </section>
-        <section>
-          <h3>Yorumlar</h3>
-          <div id="cardComments"></div>
-          <div class="row">
-            <textarea id="commentBody" rows="2" placeholder="Yorum yazın" style="flex:1"></textarea>
-            <button type="button" id="commentAdd">Ekle</button>
-          </div>
-        </section>
       </div>
+      <aside id="cardExtra" class="dialog-side">
+        <h3>Yorumlar</h3>
+        <div id="cardComments"></div>
+        <textarea id="commentBody" rows="3" placeholder="Yorum yazın"></textarea>
+        <button type="button" id="commentAdd" style="align-self:flex-end">Ekle</button>
+      </aside>
     </div>
   </dialog>
 
@@ -196,6 +207,11 @@
       fillSelects();
       $('cardError').textContent = '';
       $('cardExtra').classList.toggle('hidden', !id);
+      $('cardSessionsBox').classList.toggle('hidden', !id);
+      $('cardOccurrence').classList.add('hidden');
+      $('cardNumber').classList.toggle('mono', !!id);
+      $('cardDialog').classList.toggle('new', !id);
+      $('cardComments').dataset.empty = t('Henüz yorum yok.');
       $('cardConnect').classList.toggle('hidden', !id || !supportEnabled);
       $('cardStatus').disabled = !id;
       if (!id) {

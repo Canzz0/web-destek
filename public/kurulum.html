@@ -88,7 +88,7 @@
 
   <div id="guide" class="hidden">
     <h2>1. Müşteri sitesine ekleyin</h2>
-    <p>Sağ altta <b>Destek al</b> butonu çıkar. Sayfa yenilenmeden çalışan sitelerde (Next.js, Angular, React, Vue) sayfa geçişleri de otomatik izlenir.</p>
+    <p>Sağ altta sabit bir <b>Destek al</b> butonu çıkar. Butonu sayfada istediğiniz yere koymak isterseniz etikete <code>data-inline</code> ekleyip o yere yazın (aşağıdaki son örnek). Sayfa yenilenmeden çalışan sitelerde (Next.js, Angular, React, Vue) sayfa geçişleri de otomatik izlenir.</p>
 
     <textarea class="snip" data-title="HTML (PHP, .NET, WordPress…): &lt;/body&gt; etiketinden hemen önce" hidden><script src="{{URL}}/client.js"></script></textarea>
 
@@ -106,6 +106,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }</textarea>
 
     <textarea class="snip" data-title="Angular: src/index.html, &lt;/body&gt; etiketinden hemen önce (angular.json içindeki scripts'e eklemeyin)" hidden><script src="{{URL}}/client.js"></script></textarea>
+
+    <textarea class="snip" data-title="Butonu sayfada istediğiniz yere koymak için (sabit köşe yerine)" hidden><p>Takıldınız mı? <script src="{{URL}}/client.js" data-inline></script></p></textarea>
 
     <h2>2. Personel için token üretin (backend'inizde)</h2>
     <p>Personel sizin programınıza kendi kullanıcı adı ve şifresiyle girer. Backend'iniz, giriş yapmış personel için gizli anahtarla imzalı bir token (JWT, HS256) üretir; bunun için destek sunucusuna istek atmanız gerekmez. Her dilin hazır JWT kütüphanesi işinizi görür. Token'da <code>staff</code> (personelin değişmeyen kimliği), <code>name</code> (panoda görünen adı, isteğe bağlı) ve en fazla 8 saat sonrası bir <code>exp</code> olmalı. Personel token'ıyla ilk girdiğinde panodaki personel listesine eklenir. Bu kod <b>sadece backend'de</b> çalışmalı, gizli anahtar tarayıcıya gitmemeli.</p>

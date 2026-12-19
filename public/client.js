@@ -1,6 +1,7 @@
 // Optional attributes on the script tag: data-lang="tr|en" (default: the page's lang),
 // data-theme="light|dark|auto", data-accent="#2563eb", data-position="right|left",
-// data-z-index (default 2147483647).
+// data-z-index (default 2147483647), data-inline (the button appears where the script tag is,
+// instead of fixed at the bottom corner; the code/permission window still opens in the corner).
 (function () {
   const script = document.currentScript;
   const SERVER = new URL(script.src).origin;
@@ -31,6 +32,7 @@
   const onAccent = r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#171717' : '#ffffff';
   const side = script.dataset.position === 'left' ? 'left' : 'right';
   const zIndex = Number(script.dataset.zIndex) || 2147483647;
+  const inline = 'inline' in script.dataset;
 
   let session = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
   let socket = null;
@@ -41,7 +43,7 @@
   // The widget lives in a shadow root, so the site's CSS and ours never touch each other.
   const host = document.createElement('div');
   host.className = 'rr-block';
-  host.style.cssText = `position:fixed;bottom:20px;${side}:20px;z-index:${zIndex}`;
+  host.style.cssText = inline ? 'display:inline-block' : `position:fixed;bottom:20px;${side}:20px;z-index:${zIndex}`;
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>
     :host { all: initial; }
@@ -58,6 +60,8 @@
     button.secondary { background: transparent; color: var(--text); border-color: var(--border); }
     .trigger { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
     .trigger svg { width: 18px; height: 18px; }
+    .inline .trigger { box-shadow: none; }
+    .inline .panel { position: fixed; bottom: 20px; ${side}: 20px; z-index: ${zIndex}; }
     .panel { width: min(320px, calc(100vw - 40px)); padding: 16px; border: 1px solid var(--border); border-radius: 12px;
       background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.2); display: grid; gap: 12px; }
     .head { display: flex; align-items: center; gap: 8px; font-weight: 600; }
@@ -70,9 +74,10 @@
     .actions { display: flex; gap: 8px; justify-content: flex-end; }
     @media (max-width: 480px) { button { min-height: 44px; } .actions button { flex: 1; } }
     @media (prefers-reduced-motion: reduce) { button { transition: none; } }
-  </style><div class="w${dark ? ' dark' : ''}"></div>`;
+  </style><div class="w${dark ? ' dark' : ''}${inline ? ' inline' : ''}" aria-live="polite"></div>`;
   const widget = root.querySelector('.w');
-  document.body.appendChild(host);
+  if (inline && script.parentNode !== document.head) script.after(host);
+  else document.body.appendChild(host);
 
   const cursor = document.createElement('div');
   cursor.className = 'rr-block';
@@ -122,7 +127,6 @@
     panel.className = 'panel';
     panel.setAttribute('role', state === 'consent' ? 'alertdialog' : 'dialog');
     panel.setAttribute('aria-label', t(title));
-    panel.setAttribute('aria-live', 'polite');
     const head = document.createElement('div');
     head.className = 'head';
     head.innerHTML = `<span class="dot ${dot || ''}"></span>`;
