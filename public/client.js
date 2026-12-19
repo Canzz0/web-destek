@@ -1,7 +1,8 @@
 // Optional attributes on the script tag: data-lang="tr|en" (default: the page's lang),
 // data-theme="light|dark|auto", data-accent="#2563eb", data-position="right|left",
 // data-z-index (default 2147483647), data-inline (the button appears where the script tag is,
-// instead of fixed at the bottom corner; the code/permission window still opens in the corner).
+// instead of fixed at the bottom corner; the code/permission window still opens in the corner),
+// data-label (button text; data-label="" shows only the icon).
 (function () {
   const script = document.currentScript;
   const SERVER = new URL(script.src).origin;
@@ -33,6 +34,7 @@
   const side = script.dataset.position === 'left' ? 'left' : 'right';
   const zIndex = Number(script.dataset.zIndex) || 2147483647;
   const inline = 'inline' in script.dataset;
+  const label = script.dataset.label ?? t('Destek al');
 
   let session = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
   let socket = null;
@@ -61,6 +63,8 @@
     .trigger { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
     .trigger svg { width: 18px; height: 18px; }
     .inline .trigger { box-shadow: none; }
+    .trigger.icon-only { width: 44px; height: 44px; padding: 0; justify-content: center; }
+    .trigger.icon-only svg { width: 22px; height: 22px; }
     .inline .panel { position: fixed; bottom: 20px; ${side}: 20px; z-index: ${zIndex}; }
     .panel { width: min(320px, calc(100vw - 40px)); padding: 16px; border: 1px solid var(--border); border-radius: 12px;
       background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.2); display: grid; gap: 12px; }
@@ -115,8 +119,10 @@
     current = state;
     widget.replaceChildren();
     if (state === 'idle') {
-      const trigger = button('Destek al', start);
-      trigger.className = 'trigger';
+      const trigger = button(label, start);
+      trigger.className = label ? 'trigger' : 'trigger icon-only';
+      // Without text the button still has a name for screen readers and a tooltip.
+      if (!label) trigger.setAttribute('aria-label', trigger.title = t('Destek al'));
       trigger.insertAdjacentHTML('afterbegin', ICON);
       widget.append(trigger);
       if (hadFocus) trigger.focus();

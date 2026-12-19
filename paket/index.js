@@ -39,12 +39,13 @@ export const personel = (container, options) => mount('personel', container, opt
 
 // For the customer site: adds the "Destek al" button. It needs no token and none of the staff modules.
 // Without a container the button is fixed at the bottom corner; with one, it appears inside it.
-export function destekButonu({ server, container, lang, theme, accent, position, zIndex } = {}) {
+export function destekButonu({ server, container, label, lang, theme, accent, position, zIndex } = {}) {
   const src = `${new URL(server).origin}/client.js`;
   if (document.querySelector(`script[src="${src}"]`)) return;
   const script = document.createElement('script');
   script.src = src;
   for (const [key, value] of Object.entries({ lang, theme, accent, position, zIndex })) if (value) script.dataset[key] = value;
   if (container) script.dataset.inline = '';
+  if (label !== undefined) script.dataset.label = label;
   (container || document.body).append(script);
 }

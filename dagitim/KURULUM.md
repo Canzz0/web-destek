@@ -152,7 +152,7 @@ Buton iki şekilde eklenebilir:
 
 npm ile: `destekButonu({ server: 'https://destek.firmaniz.com' })` sabit düğme, `destekButonu({ server: 'https://destek.firmaniz.com', container: document.getElementById('destek') })` verdiğiniz elemanın içinde düğme. Bir sayfada tek bir Destek al düğmesi olur.
 
-Basınca kod ve izin penceresi açılır. Sitenizin CSS'ine dokunmaz, sitenizin CSS'i de onu bozmaz. İsteğe bağlı ayarlar: `data-lang` (`tr`/`en`), `data-theme` (`light`, `dark`, `auto`), `data-accent` (markanızın rengi, örn. `#2563eb`; yazı rengi otomatik seçilir), `data-position` (`right` varsayılan, `left`), `data-z-index` (sitenizde üstte kalması gereken başka bir katman varsa).
+Basınca kod ve izin penceresi açılır. Sitenizin CSS'ine dokunmaz, sitenizin CSS'i de onu bozmaz. İsteğe bağlı ayarlar: `data-lang` (`tr`/`en`), `data-theme` (`light`, `dark`, `auto`), `data-accent` (markanızın rengi, örn. `#2563eb`; yazı rengi otomatik seçilir), `data-position` (`right` varsayılan, `left`), `data-z-index` (sitenizde üstte kalması gereken başka bir katman varsa), `data-label` (düğme yazısı, örn. `data-label="Canlı yardım"`; `data-label=""` yazarsanız sadece ikon görünür). npm'de aynısı `label` seçeneğidir.
 
 ### Gizlilik
 
