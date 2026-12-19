@@ -3,10 +3,38 @@
 <head>
   <meta charset="UTF-8">
   <title>KuzeyNet Yönetim · Destek</title>
-  <style>body { margin: 0; background: #101114; overflow: hidden; }</style>
+  <style>
+    body { margin: 0; font: 14px system-ui, sans-serif; background: #f6f7f9; }
+    /* The company's own menu. Web Destek draws none: each link shows one module. */
+    nav { display: flex; gap: 4px; padding: 8px 16px; background: #1f2937; }
+    nav strong { color: #fff; margin-right: 16px; align-self: center; }
+    nav a { color: #d1d5db; padding: 6px 10px; border-radius: 6px; text-decoration: none; }
+    nav a.active { background: #374151; color: #fff; }
+  </style>
 </head>
 <body>
-  <script src="http://localhost:3000/panel.js" data-token="{{TOKEN}}" data-view="pano" data-height="100vh"
-    data-links='{"Giriş":"/demo.html?sayfa=giris","Panel":"/demo.html?sayfa=panel","Faturalar":"/demo.html?sayfa=faturalar","Hesap":"/demo.html?sayfa=profil","Talep":"/demo.html?sayfa=talep","Ödeme":"/demo.html?sayfa=odeme"}'></script>
+  <nav>
+    <strong>KuzeyNet Yönetim</strong>
+    <a href="?modul=pano">Pano</a>
+    <a href="?modul=destek">Kodla bağlan</a>
+    <a href="?modul=oturumlar">Oturumlar</a>
+    <a href="?modul=personel">Personel</a>
+  </nav>
+  <div id="modul"></div>
+  <script>
+    // Each module is its own script; a real page would just write the one it needs:
+    // <script src="http://localhost:3000/pano.js" data-token="..."><\/script>
+    const modul = new URLSearchParams(location.search).get('modul') || 'pano';
+    document.querySelector(`a[href="?modul=${modul}"]`)?.classList.add('active');
+    const script = document.createElement('script');
+    script.src = `http://localhost:3000/${modul}.js`;
+    Object.assign(script.dataset, {
+      token: '{{TOKEN}}',
+      theme: 'light',
+      height: 'calc(100vh - 47px)',
+      links: JSON.stringify({ Giriş: '/demo.html?sayfa=giris', Panel: '/demo.html?sayfa=panel', Faturalar: '/demo.html?sayfa=faturalar', Hesap: '/demo.html?sayfa=profil', Talep: '/demo.html?sayfa=talep', Ödeme: '/demo.html?sayfa=odeme' }),
+    });
+    document.getElementById('modul').append(script);
+  </script>
 </body>
 </html>

@@ -1,6 +1,7 @@
-// Shared by the board and the live support panel: language, theme, accent colour,
-// and the page height for panel.js. panel.js passes lang=tr|en, theme=light|dark|auto
-// and accent=#rrggbb in the URL hash. Texts are written in Turkish; t() gives the English.
+// Shared by every module page (pano, panel, oturumlar, personel): language, theme, accent colour,
+// the page height for panel.js, and small helpers. panel.js passes token, lang=tr|en,
+// theme=light|dark|auto and accent=#rrggbb in the URL hash, which is never sent to the server.
+// Texts are written in Turkish; t() gives the English.
 (function () {
   const params = new URLSearchParams(location.hash.slice(1));
   const english = params.get('lang') === 'en';
@@ -22,9 +23,15 @@
     '{n} kez görüldü. İlk: {first}, son: {last}': 'Seen {n} times. First: {first}, last: {last}',
     'İstek başarısız': 'Request failed',
     'Bu pano doğrudan açılmaz, personel sayfasının içinden açılır': 'This board only opens inside your staff page',
+    'Bu ekran doğrudan açılmaz, personel sayfasının içinden açılır': 'This view only opens inside your staff page',
+    'Kart yok': 'No cards', 'Henüz oturum yok': 'No sessions yet', 'Henüz personel yok': 'No staff yet',
+    'Filtreye uyan oturum yok. Tarihi veya personeli değiştirin.': 'No sessions match. Change the dates or staff member.',
+    'Müşteriyle yapılan canlı destek oturumları burada listelenir.': 'Live support sessions with customers are listed here.',
+    'Kartı açmak için tıklayın veya Enter’a basın': 'Click or press Enter to open the card',
     // Live support panel
     'Destek Masası': 'Support Desk', 'Destek masası': 'Support desk', '← Panoya dön': '← Back to board',
-    'Müşterinin 6 haneli kodu': "Customer's 6-digit code", 'Bağlan': 'Connect', 'Bağlı oturum': 'Connected session',
+    'Müşterinin 6 haneli kodu': "Customer's 6-digit code", 'Kod 6 haneli olmalı': 'The code must have 6 digits',
+    'Müşteriye bağlanın': 'Connect to a customer', 'Bağlanıyor…': 'Connecting…', 'Bağlan': 'Connect', 'Bağlı oturum': 'Connected session',
     'Müşteri sitede Destek al’a basar.': 'The customer clicks Get support on your site.',
     'Kodu söyler, siz buraya yazarsınız.': 'They tell you the code and you type it here.',
     'İzin verince ekranı görür ve formu doldurursunuz.': 'Once they allow it, you see their screen and can fill in forms.',
@@ -44,18 +51,80 @@
     'Yorum boş olamaz': 'Comment cannot be empty', 'Detay bulunamadı': 'Details not found', 'Sunucu hatası': 'Server error',
   };
 
-  window.t = (text, values = {}) => ((english && EN[text]) || text).replace(/\{(\w+)\}/g, (_, key) => values[key]);
-  window.locale = english ? 'en-GB' : 'tr-TR';
+  const t = window.t = (text, values = {}) => ((english && EN[text]) || text).replace(/\{(\w+)\}/g, (_, key) => values[key]);
+  const locale = window.locale = english ? 'en-GB' : 'tr-TR';
+  window.params = params;
+  window.token = params.get('token');
+  window.$ = id => document.getElementById(id);
+
+  window.api = async (method, url, body) => {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: body && JSON.stringify(body),
+    });
+    const result = await res.json();
+    if (!res.ok) throw new Error(t(result.error || 'İstek başarısız'));
+    return result;
+  };
+
+  window.el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children.filter(c => c !== null && c !== undefined));
+    return node;
+  };
+
+  window.formatTime = time => time ? new Date(time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) : '';
+
+  // Session list, used by the sessions module and inside a board card.
+  const ENDED_BY = { staff: t('Personel'), customer: t('Müşteri'), yarim: t('Yarım kaldı') };
+  const duration = sec => t(sec < 60 ? '{n} sn' : '{n} dk', { n: sec < 60 ? sec : Math.round(sec / 60) });
+  // A table cell that keeps its column name, shown when the table turns into stacked rows.
+  const cell = window.cell = (label, ...content) => {
+    const td = el('td', {}, ...content);
+    td.dataset.label = label;
+    return td;
+  };
+
+  window.sessionTable = (sessions, staffName) => {
+    const row = s => {
+      const cells = [
+        cell(t('Başlangıç'), formatTime(s.startedAt)),
+        cell(t('Personel'), staffName(s.staffId)),
+        cell(t('Müşteri'), s.customerInfo || '—'),
+        cell(t('Kart'), s.cardId ? el('span', { className: 'mono' }, `#${s.cardId}`) : '—'),
+        cell(t('Süre'), duration(s.durationSec)),
+        cell(t('Bitiren'), ENDED_BY[s.endedBy] || s.endedBy),
+      ];
+      const detail = el('button', { className: 'secondary', type: 'button', textContent: t('Detay'), onclick: () => openDetail(s.id, detail) });
+      return el('tr', {}, ...cells, el('td', {}, detail));
+    };
+    const head = el('thead', {}, el('tr', {}, ...['Başlangıç', 'Personel', 'Müşteri', 'Kart', 'Süre', 'Bitiren', ''].map(h => el('th', {}, t(h)))));
+    return el('div', { className: 'table-wrap' }, el('table', {}, head, el('tbody', {}, ...sessions.map(row))));
+  };
+
+  // The link expires after a few minutes, so it is asked for only when needed.
+  async function openDetail(id, button) {
+    try {
+      const { url } = await api('GET', `/api/sessions/${id}/detail`);
+      window.open(url, '_blank');
+    } catch (err) {
+      button.textContent = err.message;
+      button.disabled = true;
+    }
+  }
 
   const root = document.documentElement;
   root.lang = english ? 'en' : 'tr';
   const theme = params.get('theme');
-  if (theme === 'light' || (theme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) root.dataset.theme = 'light';
+  if (theme === 'light' || (['auto', 'system'].includes(theme) && matchMedia('(prefers-color-scheme: light)').matches)) root.dataset.theme = 'light';
   const accent = params.get('accent');
   if (/^#[0-9a-f]{6}$/i.test(accent)) {
     const [r, g, b] = [1, 3, 5].map(i => parseInt(accent.slice(i, i + 2), 16));
-    root.style.setProperty('--accent', accent);
-    root.style.setProperty('--ink', r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#1a1408' : '#ffffff');
+    root.style.setProperty('--primary', accent);
+    root.style.setProperty('--primary-text', accent);
+    root.style.setProperty('--focus', accent);
+    root.style.setProperty('--on-primary', r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#171717' : '#ffffff');
   }
 
   document.addEventListener('DOMContentLoaded', () => {

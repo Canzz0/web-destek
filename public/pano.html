@@ -7,151 +7,115 @@
   <script src="/ui.js"></script>
   <title>İş Takip Panosu</title>
   <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 640px; color: var(--text); background: var(--bg); font: 14px/1.4 system-ui, sans-serif; }
-    header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--side); }
-    header strong { font-size: 18px; margin-right: 12px; }
-    input, select, textarea, button { font: inherit; }
-    input, select, textarea { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); color: var(--text); }
-    textarea { width: 100%; resize: vertical; }
-    button { border: 0; border-radius: 8px; padding: 8px 12px; background: var(--accent); color: var(--ink); font-weight: 600; cursor: pointer; }
-    button.ghost { background: var(--chip); color: var(--text); }
-    button.tab { background: transparent; color: var(--muted); }
-    button.tab.active { background: var(--chip); color: var(--text); }
-    .spacer { flex: 1; }
-    .muted { color: var(--muted); }
-    .error { color: var(--danger-text); }
-    .hidden { display: none !important; }
-    #board { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 12px; padding: 16px; overflow-x: auto; }
-    .column { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; min-height: 420px; }
-    .column h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-    .column.over { border-color: var(--accent); }
-    .card { background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
+    body { min-height: 640px; display: flex; flex-direction: column; }
+    #status:empty { display: none; }
+    #status { margin: 12px 16px 0; padding: 8px 12px; border: 1px solid var(--error); border-radius: 6px; }
+    #board { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 12px; padding: 16px; overflow-x: auto; align-items: start; }
+    .column { min-width: 0; display: flex; flex-direction: column; gap: 8px; min-height: 360px; padding: 8px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); transition: border-color .15s, background-color .15s; }
+    :root[data-theme="light"] .column { background: #eef0f3; }
+    .column.over { border-color: var(--primary); }
+    .column header { display: flex; align-items: center; gap: 8px; padding: 4px 6px; font-size: 13px; font-weight: 600; }
+    .column header .count { margin-left: auto; color: var(--muted); font-weight: 500; font-size: 12px; }
+    .marker { width: 8px; height: 8px; border-radius: 50%; }
+    .marker.yeni { background: var(--info); }
+    .marker.yapiliyor { background: var(--primary); }
+    .marker.bekliyor { background: var(--muted); }
+    .marker.cozuldu { background: var(--success); }
+    .column .empty { padding: 16px 8px; font-size: 12px; }
+    .card { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
     .card:hover { border-color: var(--muted); }
-    .card .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--muted); }
-    .badge { border-radius: 6px; padding: 1px 6px; background: var(--chip); }
-    .badge.hata { background: var(--hata-bg); color: var(--danger-text); }
-    .badge.talep { background: var(--talep-bg); color: var(--ok); }
-    .page { padding: 16px; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
-    th { color: var(--muted); font-weight: 500; }
-    dialog { width: min(760px, 94vw); max-height: 92vh; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); padding: 20px; }
-    dialog::backdrop { background: rgba(0,0,0,.6); }
-    dialog form { display: grid; gap: 12px; }
-    dialog label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
-    .row > * { flex: 1; }
-    pre { white-space: pre-wrap; word-break: break-word; background: var(--stage); border-radius: 8px; padding: 10px; font-size: 12px; max-height: 200px; overflow: auto; }
-    .comment { border-left: 2px solid var(--line); padding: 2px 10px; margin: 8px 0; }
+    .card.dragging { opacity: .5; }
+    .card .title { font-weight: 600; overflow-wrap: anywhere; }
+    .card .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .card .meta .mono { font-size: 11px; }
+    .avatar { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--elevated); border: 1px solid var(--border); font-size: 10px; font-weight: 600; color: var(--text); }
+    .assignee { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+    .dialog-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+    .dialog-head h2 { font-size: 18px; font-weight: 600; }
+    .dialog-body { display: grid; gap: 16px; padding: 20px; overflow: auto; }
+    #cardForm { display: grid; gap: 12px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+    .row > .field { flex: 1 1 180px; }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; }
+    section h3 { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+    details { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+    summary { cursor: pointer; font-weight: 600; }
+    pre { white-space: pre-wrap; word-break: break-word; background: var(--stage); border-radius: 6px; padding: 10px; font: 12px/1.5 var(--mono); max-height: 240px; overflow: auto; }
+    .comment { border-left: 2px solid var(--border); padding: 2px 10px; margin: 8px 0; white-space: pre-wrap; }
+    .comment .muted { font-size: 12px; }
   </style>
 </head>
 <body>
-  <header>
-    <strong>İş takip</strong>
-    <button class="tab active" data-tab="board">Pano</button>
-    <button class="tab" data-tab="sessions">Oturumlar</button>
-    <button class="tab" data-tab="staff">Personel</button>
+  <div class="toolbar">
+    <h1>Pano</h1>
+    <label class="check"><input type="checkbox" id="mine"> Sadece bana atananlar</label>
     <span class="spacer"></span>
-    <label class="muted"><input type="checkbox" id="mine"> Sadece bana atananlar</label>
-    <button class="ghost" id="connect">Kodla bağlan</button>
-    <button id="newCard">Yeni kart</button>
-  </header>
-  <p id="status" class="error" style="margin:8px 16px"></p>
+    <button class="secondary" id="connect" type="button">Kodla bağlan</button>
+    <button id="newCard" type="button">Yeni kart</button>
+  </div>
+  <p id="status" class="error" role="alert"></p>
 
   <main id="board"></main>
 
-  <section id="sessions" class="page hidden">
-    <div class="row" style="max-width:720px">
-      <label class="muted">Personel <select id="sessionStaff"><option value="">Hepsi</option></select></label>
-      <label class="muted">Başlangıç <input type="date" id="sessionFrom"></label>
-      <label class="muted">Bitiş <input type="date" id="sessionTo"></label>
+  <dialog id="cardDialog" aria-labelledby="cardNumber">
+    <div class="dialog-head">
+      <h2 id="cardNumber" class="mono">Yeni kart</h2>
+      <span id="cardBadges" class="muted"></span>
+      <span class="spacer"></span>
+      <button type="button" class="secondary" id="cardConnect">Müşteriye bağlan</button>
     </div>
-    <table>
-      <thead><tr><th>Başlangıç</th><th>Personel</th><th>Müşteri</th><th>Kart</th><th>Süre</th><th>Bitiren</th><th></th></tr></thead>
-      <tbody id="sessionRows"></tbody>
-    </table>
-  </section>
-
-  <section id="staff" class="page hidden">
-    <p class="muted">Personel, firmanızın sistemi onlar için ilk kez token aldığında buraya eklenir. Pasif personel atama listesinde görünmez.</p>
-    <table>
-      <thead><tr><th>Ad</th><th>Kimlik</th><th>Son görülme</th><th>Aktif</th></tr></thead>
-      <tbody id="staffRows"></tbody>
-    </table>
-  </section>
-
-  <dialog id="cardDialog">
-    <form method="dialog" id="cardForm">
-      <div class="row" style="align-items:center">
-        <strong id="cardNumber" style="flex:0">Yeni kart</strong>
-        <span id="cardBadges" class="meta muted"></span>
-        <button type="button" class="ghost" id="cardConnect" style="flex:0;white-space:nowrap">Müşteriye bağlan</button>
-      </div>
-      <label>Başlık <input id="cardTitle" required maxlength="300"></label>
-      <label>Açıklama <textarea id="cardDescription" rows="4"></textarea></label>
-      <label>Müşteri bilgisi (ad, müşteri no, telefon…) <input id="cardCustomer"></label>
-      <div class="row">
-        <label>Durum <select id="cardStatus"></select></label>
-        <label>Atanan <select id="cardAssignee"></select></label>
-      </div>
-      <div id="cardError" class="error"></div>
-      <div class="row" style="justify-content:flex-end">
-        <button type="button" class="ghost" id="cardClose" style="flex:0">Kapat</button>
-        <button type="submit" style="flex:0">Kaydet</button>
-      </div>
-    </form>
-    <div id="cardExtra">
-      <div id="cardOccurrence" class="hidden">
-        <h3>Hata bilgisi</h3>
-        <p class="muted" id="cardOccurrenceText"></p>
-        <pre id="cardPayload"></pre>
-      </div>
-      <h3>Oturumlar</h3>
-      <div id="cardSessions" class="muted"></div>
-      <h3>Yorumlar</h3>
-      <div id="cardComments"></div>
-      <div class="row">
-        <textarea id="commentBody" rows="2" placeholder="Yorum yazın"></textarea>
-        <button type="button" id="commentAdd" style="flex:0">Ekle</button>
+    <div class="dialog-body">
+      <form id="cardForm">
+        <label class="field">Başlık <input id="cardTitle" required maxlength="300"></label>
+        <label class="field">Açıklama <textarea id="cardDescription" rows="4"></textarea></label>
+        <label class="field">Müşteri bilgisi (ad, müşteri no, telefon…) <input id="cardCustomer"></label>
+        <div class="row">
+          <label class="field">Durum <select id="cardStatus"></select></label>
+          <label class="field">Atanan <select id="cardAssignee"></select></label>
+        </div>
+        <div id="cardError" class="error" role="alert"></div>
+        <div class="actions">
+          <button type="button" class="secondary" id="cardClose">Kapat</button>
+          <button type="submit">Kaydet</button>
+        </div>
+      </form>
+      <div id="cardExtra" style="display:grid;gap:16px">
+        <details id="cardOccurrence" class="hidden">
+          <summary>Hata bilgisi</summary>
+          <p class="muted" id="cardOccurrenceText"></p>
+          <pre id="cardPayload"></pre>
+        </details>
+        <section>
+          <h3>Oturumlar</h3>
+          <div id="cardSessions" class="muted"></div>
+        </section>
+        <section>
+          <h3>Yorumlar</h3>
+          <div id="cardComments"></div>
+          <div class="row">
+            <textarea id="commentBody" rows="2" placeholder="Yorum yazın" style="flex:1"></textarea>
+            <button type="button" id="commentAdd">Ekle</button>
+          </div>
+        </section>
       </div>
     </div>
   </dialog>
 
   <script>
-    const $ = id => document.getElementById(id);
-    // panel.js passes these in the URL hash, which is never sent to the server.
-    const params = new URLSearchParams(location.hash.slice(1));
-    const token = params.get('token');
     const COLUMNS = { yeni: t('Yeni'), yapiliyor: t('Yapılıyor'), bekliyor: t('Bekliyor'), cozuldu: t('Çözüldü') };
     const KINDS = { gorev: t('Görev'), hata: t('Hata'), talep: t('Müşteri talebi') };
     const SOURCES = { elle: t('Elle'), api: 'API', glitchback: 'Glitchback' };
-    const ENDED_BY = { staff: t('Personel'), customer: t('Müşteri'), yarim: t('Yarım kaldı') };
     let data = { cards: [], staff: [], me: null };
     let openCardId = null;
     let openCardStatus = null;
 
-    async function api(method, url, body) {
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: body && JSON.stringify(body),
-      });
-      const result = await res.json();
-      if (!res.ok) throw new Error(t(result.error || 'İstek başarısız'));
-      return result;
-    }
-
-    function el(tag, props = {}, ...children) {
-      const node = Object.assign(document.createElement(tag), props);
-      node.append(...children.filter(c => c !== null && c !== undefined));
-      return node;
-    }
-
     const staffName = id => data.staff.find(s => s.id === id)?.name || id;
-    const formatTime = time => time ? new Date(time).toLocaleString(locale) : '';
+    const initials = name => name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
-    // Panel pages (live support, this board) share the token, quick links and look through the hash.
+    // "Kodla bağlan" opens the live support module in this same frame. The company can turn it off
+    // with data-support="off" when it does not use live support.
+    const supportEnabled = params.get('support') !== 'off';
+    $('connect').classList.toggle('hidden', !supportEnabled);
     function openPanel(cardId) {
       const hash = new URLSearchParams(params);
       hash.set('from', 'pano');
@@ -175,7 +139,10 @@
       const cards = $('mine').checked ? data.cards.filter(c => c.assigneeId === data.me) : data.cards;
       $('board').replaceChildren(...Object.entries(COLUMNS).map(([status, title]) => {
         const items = cards.filter(c => c.status === status);
-        const column = el('section', { className: 'column' }, el('h2', {}, `${title} · ${items.length}`), ...items.map(cardTile));
+        const column = el('section', { className: 'column' },
+          el('header', {}, el('span', { className: `marker ${status}` }), title, el('span', { className: 'count' }, items.length)),
+          ...(items.length ? items.map(cardTile) : [el('div', { className: 'empty' }, t('Kart yok'))]));
+        column.setAttribute('aria-label', title);
         column.ondragover = e => { e.preventDefault(); column.classList.add('over'); };
         column.ondragleave = () => column.classList.remove('over');
         column.ondrop = e => dropCard(e, column, status);
@@ -184,16 +151,20 @@
     }
 
     function cardTile(card) {
-      const tile = el('div', { className: 'card', draggable: true },
-        el('div', {}, el('span', { className: 'muted' }, `#${card.id} `), card.title),
+      const assignee = card.assigneeId && staffName(card.assigneeId);
+      const tile = el('article', { className: 'card', draggable: true, tabIndex: 0, title: t('Kartı açmak için tıklayın veya Enter’a basın') },
+        el('div', { className: 'title' }, card.title),
         el('div', { className: 'meta' },
+          el('span', { className: 'mono' }, `#${card.id}`),
           el('span', { className: `badge ${card.kind}` }, KINDS[card.kind]),
           card.occurrenceCount > 1 ? el('span', { className: 'badge' }, t('{n} kez', { n: card.occurrenceCount })) : null,
-          card.assigneeId ? el('span', {}, staffName(card.assigneeId)) : null,
-          card.customerInfo ? el('span', {}, card.customerInfo) : null));
+          card.customerInfo ? el('span', {}, card.customerInfo) : null,
+          assignee ? el('span', { className: 'assignee', title: assignee }, el('span', { className: 'avatar' }, initials(assignee))) : null));
       tile.dataset.id = card.id;
-      tile.ondragstart = e => e.dataTransfer.setData('text/plain', card.id);
+      tile.ondragstart = e => { e.dataTransfer.setData('text/plain', card.id); tile.classList.add('dragging'); };
+      tile.ondragend = () => tile.classList.remove('dragging');
       tile.onclick = () => openCard(card.id);
+      tile.onkeydown = e => e.key === 'Enter' && openCard(card.id);
       return tile;
     }
 
@@ -225,7 +196,7 @@
       fillSelects();
       $('cardError').textContent = '';
       $('cardExtra').classList.toggle('hidden', !id);
-      $('cardConnect').classList.toggle('hidden', !id);
+      $('cardConnect').classList.toggle('hidden', !id || !supportEnabled);
       $('cardStatus').disabled = !id;
       if (!id) {
         $('cardNumber').textContent = t('Yeni kart');
@@ -247,7 +218,7 @@
       $('cardPayload').textContent = card.lastPayload ? JSON.stringify(JSON.parse(card.lastPayload), null, 2) : '';
       $('cardComments').replaceChildren(...card.comments.map(c => el('div', { className: 'comment' },
         el('div', { className: 'muted' }, `${c.staffId ? staffName(c.staffId) : t('Sistem')} · ${formatTime(c.createdAt)}`), c.body)));
-      $('cardSessions').replaceChildren(card.sessions.length ? sessionTable(card.sessions) : t('Bu kartta henüz oturum yok.'));
+      $('cardSessions').replaceChildren(card.sessions.length ? sessionTable(card.sessions, staffName) : t('Bu kartta henüz oturum yok.'));
       if (!$('cardDialog').open) $('cardDialog').showModal();
     }
 
@@ -290,70 +261,12 @@
     $('connect').onclick = () => openPanel();
     $('mine').onchange = renderBoard;
 
-    // ---------- Sessions ----------
-
-    function sessionTable(sessions) {
-      return el('table', {}, el('tbody', {}, ...sessions.map(s => el('tr', {},
-        el('td', {}, formatTime(s.startedAt)),
-        el('td', {}, staffName(s.staffId)),
-        el('td', {}, s.customerInfo || ''),
-        el('td', {}, s.cardId ? `#${s.cardId}` : ''),
-        el('td', {}, t(s.durationSec < 60 ? '{n} sn' : '{n} dk', { n: s.durationSec < 60 ? s.durationSec : Math.round(s.durationSec / 60) })),
-        el('td', {}, ENDED_BY[s.endedBy] || s.endedBy),
-        el('td', {}, el('button', { className: 'ghost', type: 'button', textContent: t('Detay'), onclick: () => openDetail(s.id) }))))));
-    }
-
-    // The link expires after a few minutes, so it is asked for only when needed.
-    async function openDetail(id) {
-      try {
-        const { url } = await api('GET', `/api/sessions/${id}/detail`);
-        window.open(url, '_blank');
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    async function loadSessions() {
-      const filter = new URLSearchParams();
-      if ($('sessionStaff').value) filter.set('staffId', $('sessionStaff').value);
-      if ($('sessionFrom').value) filter.set('from', $('sessionFrom').value);
-      if ($('sessionTo').value) filter.set('to', `${$('sessionTo').value}T23:59:59`);
-      const sessions = await api('GET', `/api/sessions?${filter}`);
-      $('sessionRows').replaceWith(Object.assign(sessionTable(sessions).tBodies[0], { id: 'sessionRows' }));
-    }
-    for (const id of ['sessionStaff', 'sessionFrom', 'sessionTo']) $(id).onchange = loadSessions;
-
-    // ---------- Staff ----------
-
-    function renderStaff() {
-      $('sessionStaff').replaceChildren(el('option', { value: '' }, t('Hepsi')), ...data.staff.map(s => el('option', { value: s.id }, s.name)));
-      $('staffRows').replaceChildren(...data.staff.map(s => {
-        const box = el('input', { type: 'checkbox', checked: s.active });
-        box.onchange = () => api('PATCH', '/api/staff', { id: s.id, active: box.checked }).then(loadBoard);
-        return el('tr', {}, el('td', {}, s.name), el('td', { className: 'muted' }, s.id), el('td', {}, formatTime(s.lastSeenAt)), el('td', {}, box));
-      }));
-    }
-
-    // ---------- Tabs ----------
-
-    let tab = 'board';
-    for (const button of document.querySelectorAll('.tab')) {
-      button.onclick = () => {
-        tab = button.dataset.tab;
-        document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === button));
-        for (const id of ['board', 'sessions', 'staff']) $(id).classList.toggle('hidden', id !== tab);
-        $('mine').parentElement.classList.toggle('hidden', tab !== 'board');
-        if (tab === 'sessions') { renderStaff(); loadSessions(); }
-        if (tab === 'staff') renderStaff();
-      };
-    }
-
     if (!token) {
       $('status').textContent = t('Bu pano doğrudan açılmaz, personel sayfasının içinden açılır');
     } else {
       loadBoard();
       // Changes by other staff show up within a few seconds.
-      setInterval(() => tab === 'board' && !$('cardDialog').open && loadBoard(), 5000);
+      setInterval(() => !$('cardDialog').open && loadBoard(), 5000);
     }
   </script>
 </body>

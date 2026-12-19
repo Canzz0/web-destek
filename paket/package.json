@@ -1,0 +1,10 @@
+{
+  "name": "web-destek",
+  "version": "0.1.0",
+  "description": "Web Destek modülleri: pano, canlı destek (kodla bağlan), oturumlar, personel ve müşteri sitesi için Destek al butonu. Her biri ayrı ayrı eklenir.",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": ["index.js", "index.d.ts"],
+  "license": "UNLICENSED"
+}

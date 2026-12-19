@@ -7,160 +7,75 @@
   <script src="/ui.js"></script>
   <title>Destek Masası</title>
   <link rel="stylesheet" href="/rrweb.min.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="/rrweb.min.js"></script>
   <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      height: 100vh;
-      display: grid;
-      grid-template-columns: 300px 1fr;
-      color: var(--text);
-      background: var(--bg);
-      font: 14px/1.4 "IBM Plex Sans", system-ui, sans-serif;
-    }
-    aside {
-      border-right: 1px solid var(--line);
-      padding: 22px 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      background: var(--side);
-    }
-    .brand small { display: block; color: var(--muted); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
-    .brand strong { font-size: 22px; font-weight: 600; }
-    label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
-    input, button { font: inherit; }
-    input {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--line);
-      background: var(--field);
-      color: var(--text);
-    }
-    #code { font-family: "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .28em; font-size: 18px; }
-    button {
-      border: 0;
-      border-radius: 8px;
-      padding: 10px 12px;
-      background: var(--accent);
-      color: var(--ink);
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:disabled { opacity: .45; cursor: default; }
-    button.danger { background: transparent; color: var(--danger-text); border: 1px solid var(--danger); }
-    button.ghost { background: var(--chip); color: var(--text); }
-    .help { margin: 0; color: var(--muted); font-size: 13px; }
-    .help ol { margin: 8px 0 0; padding-left: 18px; }
-    .session {
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 12px;
-      background: var(--field);
-    }
-    .session span { color: var(--muted); font-size: 12px; }
-    #sessionCode { display: block; margin-top: 4px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 26px; letter-spacing: .18em; }
-    main { min-width: 0; display: flex; flex-direction: column; }
-    .toolbar {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--line);
-    }
-    .toolbar input { width: 240px; }
-    .jumps { display: flex; flex-wrap: wrap; gap: 6px; }
-    .jumps button { background: var(--chip); color: var(--text); padding: 8px 10px; }
-    #status { margin-left: auto; color: var(--muted); }
-    #status.ok { color: var(--ok); }
-    #status.bad { color: var(--danger-text); }
+    body { height: 100vh; min-height: 520px; display: flex; flex-direction: column; }
+    .toolbar { gap: 8px; }
+    #status { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+    #status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    #status.ok { color: var(--success); }
+    #status.ok::before { background: var(--success); }
+    #status.bad { color: var(--error); }
+    #status.bad::before { background: var(--error); }
+    #controls { display: contents; }
+    #url { width: 220px; font-family: var(--mono); font-size: 13px; }
+    .code-chip { font: 600 13px var(--mono); letter-spacing: .12em; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; }
     .stage { flex: 1; position: relative; min-height: 0; background: var(--stage); }
     #screen { position: absolute; inset: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-    #screen .replayer-wrapper { transform-origin: center center; background: #fff; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
-    #empty {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      text-align: center;
-      padding: 24px;
-      z-index: 1;
-    }
-    #empty h2 { margin: 0 0 8px; font-size: 28px; font-weight: 600; }
-    #empty p { margin: 0; color: var(--muted); max-width: 42ch; }
-    .hidden { display: none !important; }
-    @media (max-width: 860px) {
-      body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; min-height: 100vh; }
-      .stage { min-height: 70vh; }
-      #status { margin-left: 0; width: 100%; }
+    #screen .replayer-wrapper { transform-origin: center center; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.25); }
+    #login { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; padding: 16px; overflow: auto; }
+    .connect { width: min(380px, 100%); display: grid; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+    .connect h2 { font-size: 18px; font-weight: 600; }
+    .connect form { display: grid; gap: 8px; }
+    #code { font: 600 22px var(--mono); letter-spacing: .4em; text-align: center; padding: 10px; }
+    #code[aria-invalid="true"] { border-color: var(--error); }
+    .connect ol { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; display: grid; gap: 4px; }
+    .connect .note { margin: 0; color: var(--muted); font-size: 12px; }
+    #cardInfo { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--elevated); font-size: 13px; }
+    #waiting { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; text-align: center; color: var(--muted); padding: 16px; }
+    @media (max-width: 640px) {
+      #url { flex: 1 1 100%; width: auto; }
     }
   </style>
 </head>
 <body>
-  <aside>
-    <div class="brand">
-      <small>Web Destek</small>
-      <strong>Destek masası</strong>
+  <div class="toolbar">
+    <button id="boardBtn" class="secondary hidden" type="button">← Panoya dön</button>
+    <h1>Destek masası</h1>
+    <span id="status" role="status">Bağlı değil</span>
+    <span class="spacer"></span>
+    <div id="controls" class="hidden">
+      <span id="sessionCode" class="code-chip" title="Bağlı oturum">—</span>
+      <input id="url" placeholder="/sayfa-adresi" aria-label="/sayfa-adresi">
+      <button id="goBtn" class="secondary" type="button">Git</button>
+      <span id="jumps" style="display:contents"></span>
+      <button id="endBtn" class="danger" type="button">Bağlantıyı bitir</button>
     </div>
-    <button id="boardBtn" class="ghost hidden" type="button">← Panoya dön</button>
-    <p id="cardInfo" class="help hidden"></p>
-
+  </div>
+  <div class="stage">
     <div id="login">
-      <form id="joinForm" style="display:grid;gap:10px">
-        <label>Müşterinin 6 haneli kodu
-          <input id="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
-        </label>
-        <button id="connectBtn" type="submit">Bağlan</button>
-      </form>
-    </div>
-
-    <div id="sessionBox" class="session hidden">
-      <span>Bağlı oturum</span>
-      <strong id="sessionCode">—</strong>
-    </div>
-
-    <div class="help">
-      <ol>
-        <li>Müşteri sitede Destek al’a basar.</li>
-        <li>Kodu söyler, siz buraya yazarsınız.</li>
-        <li>İzin verince ekranı görür ve formu doldurursunuz.</li>
-      </ol>
-      <p>Şifre alanları müşteri ekranında maskeli gelir.</p>
-    </div>
-  </aside>
-
-  <main>
-    <div class="toolbar">
-      <div id="controls" class="hidden" style="display:contents">
-        <input id="url" placeholder="/sayfa-adresi" size="28">
-        <button id="goBtn" type="button">Git</button>
-        <div id="jumps" class="jumps"></div>
-        <button id="endBtn" class="danger" type="button">Bağlantıyı bitir</button>
+      <div class="connect">
+        <h2>Müşteriye bağlanın</h2>
+        <p id="cardInfo" class="hidden"></p>
+        <form id="joinForm">
+          <label class="field" for="code">Müşterinin 6 haneli kodu</label>
+          <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000" aria-describedby="codeError">
+          <span id="codeError" class="error" role="alert"></span>
+          <button id="connectBtn" type="submit">Bağlan</button>
+        </form>
+        <ol>
+          <li>Müşteri sitede Destek al’a basar.</li>
+          <li>Kodu söyler, siz buraya yazarsınız.</li>
+          <li>İzin verince ekranı görür ve formu doldurursunuz.</li>
+        </ol>
+        <p class="note">Şifre alanları müşteri ekranında maskeli gelir.</p>
       </div>
-      <span id="status">Bağlı değil</span>
     </div>
-    <div class="stage">
-      <div id="empty">
-        <div>
-          <h2>Canlı ekran burada</h2>
-          <p>Müşteri izin verdikten sonra sitedeki sayfası bu alana gelir. Tıklama, yazma ve kaydırma müşterinin tarayıcısında uygulanır.</p>
-        </div>
-      </div>
-      <div id="screen"></div>
-    </div>
-  </main>
+    <div id="waiting" class="hidden">Müşterinin izni bekleniyor…</div>
+    <div id="screen"></div>
+  </div>
 
   <script>
-    const $ = id => document.getElementById(id);
-    // panel.js passes these in the URL hash, which is never sent to the server.
-    const params = new URLSearchParams(location.hash.slice(1));
-    const token = params.get('token');
     const links = JSON.parse(params.get('links') || '{}');
     // Opened from a card on the board: the session is recorded on that card.
     const cardId = params.get('cardId');
@@ -177,8 +92,7 @@
     function setLive(on) {
       $('login').classList.toggle('hidden', on);
       $('controls').classList.toggle('hidden', !on);
-      $('sessionBox').classList.toggle('hidden', !on);
-      $('empty').classList.toggle('hidden', on && !!replayer);
+      $('waiting').classList.toggle('hidden', !on || !!replayer);
     }
 
     // Messages wait in the queue while the socket is (re)connecting.
@@ -218,25 +132,45 @@
     $('joinForm').addEventListener('submit', async e => {
       e.preventDefault();
       code = $('code').value.trim();
+      // The code stays text so leading zeros are kept.
+      const valid = /^\d{6}$/.test(code);
+      $('code').setAttribute('aria-invalid', !valid);
+      $('codeError').textContent = valid ? '' : t('Kod 6 haneli olmalı');
+      if (!valid) return $('code').focus();
       $('connectBtn').disabled = true;
+      $('connectBtn').textContent = t('Bağlanıyor…');
       try {
         const res = await fetch('/api/join', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ code, token, cardId }),
         });
-        if (!res.ok) return setStatus((await res.json()).error || 'Bağlanılamadı');
+        if (!res.ok) {
+          const error = (await res.json()).error || 'Bağlanılamadı';
+          $('codeError').textContent = t(error);
+          return setStatus(error);
+        }
         $('sessionCode').textContent = code;
         setLive(true);
         setStatus('Müşterinin izni bekleniyor…');
         connect();
+      } catch {
+        setStatus('Bağlanılamadı');
       } finally {
         $('connectBtn').disabled = false;
+        $('connectBtn').textContent = t('Bağlan');
       }
     });
 
+    // Typing or pasting "123 456" keeps only the digits.
     $('code').addEventListener('input', () => {
       $('code').value = $('code').value.replace(/\D/g, '').slice(0, 6);
+      $('code').removeAttribute('aria-invalid');
+      $('codeError').textContent = '';
+    });
+    $('code').addEventListener('paste', e => {
+      e.preventDefault();
+      $('code').value = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
     });
 
     $('endBtn').onclick = () => {
@@ -252,6 +186,7 @@
     for (const [label, url] of Object.entries(links)) {
       const btn = document.createElement('button');
       btn.type = 'button';
+      btn.className = 'secondary';
       btn.textContent = label;
       btn.onclick = () => go(url);
       $('jumps').appendChild(btn);
@@ -292,7 +227,7 @@
         // No playback buffer: events are shown as soon as they arrive.
         replayer.startLive(event.timestamp);
         replayer.enableInteract();
-        $('empty').classList.add('hidden');
+        $('waiting').classList.add('hidden');
         setStatus('Bağlı — müşterinin ekranı');
       }
       // Skip the delayed echo of the field the admin is typing in,

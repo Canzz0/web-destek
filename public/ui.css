@@ -1,36 +1,97 @@
-/* Colours shared by the board and the live support panel. ui.js sets data-theme="light" and --accent. */
+/* Shared by every module (board, live support, sessions, staff). Each module is its own page
+   inside the company's iframe, so these styles never reach the host page.
+   ui.js sets data-theme and can override --primary / --on-primary. */
 :root {
-  --bg: #101114;
-  --panel: #181b21;
-  --side: #14171c;
-  --field: #0e1014;
-  --chip: #22262e;
-  --stage: #0c0d10;
-  --line: #2c313b;
-  --text: #f3efe6;
-  --muted: #a39e93;
-  --accent: #e4b15a;
-  --ink: #1a1408;
-  --danger: #e15b4a;
-  --danger-text: #ffb4aa;
-  --ok: #8fd6ae;
-  --hata-bg: #4a2420;
-  --talep-bg: #213a2e;
+  --bg: #141518;
+  --surface: #1d1f23;
+  --elevated: #25272c;
+  --border: #303238;
+  --text: #f4f4f5;
+  --muted: #a4a8b2;
+  --primary: #f2b84b;
+  --primary-text: #f2b84b;
+  --on-primary: #171717;
+  --focus: #f2b84b;
+  --success: #65d6a0;
+  --error: #f47882;
+  --info: #82adff;
+  --stage: #0f1012;
+  --overlay: rgba(0, 0, 0, .6);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 :root[data-theme="light"] {
-  --bg: #f4f5f7;
-  --panel: #ffffff;
-  --side: #ffffff;
-  --field: #ffffff;
-  --chip: #eceef2;
-  --stage: #e6e8ec;
-  --line: #d8dce2;
-  --text: #1a1d22;
-  --muted: #606873;
-  --danger-text: #b42318;
-  --ok: #1f7a4d;
-  --hata-bg: #fde3df;
-  --talep-bg: #dcf3e6;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --elevated: #ffffff;
+  --border: #e2e4e9;
+  --text: #202228;
+  --muted: #626873;
+  --primary: #e5a32d;
+  --primary-text: #996000;
+  --focus: #996000;
+  --success: #16794b;
+  --error: #b42335;
+  --info: #245db7;
+  --stage: #eceef2;
+  --overlay: rgba(20, 21, 24, .4);
   color-scheme: light;
 }
+
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--text); background: var(--bg); font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1, h2, h3 { margin: 0; }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+.mono { font-family: var(--mono); }
+.error { color: var(--error); }
+.error:empty { display: none; }
+.spacer { flex: 1; }
+
+/* Toolbar: each module's own header, never a shared navigation bar. */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 56px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.toolbar h1 { font-size: 18px; font-weight: 600; margin-right: 8px; }
+
+input, select, textarea, button { font: inherit; color: inherit; }
+input, select, textarea { min-height: 36px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); min-width: 0; }
+textarea { width: 100%; resize: vertical; }
+input[type="checkbox"] { min-height: 0; width: 16px; height: 16px; accent-color: var(--primary); }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: 6px; background: var(--primary); color: var(--on-primary); font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color .15s, border-color .15s, filter .15s; }
+button:hover { filter: brightness(1.06); }
+button:active { filter: brightness(.94); }
+button:disabled { opacity: .5; cursor: default; filter: none; }
+button.secondary { background: var(--surface); border-color: var(--border); color: var(--text); }
+button.secondary:hover { background: var(--elevated); border-color: var(--muted); filter: none; }
+button.danger { background: transparent; border-color: var(--error); color: var(--error); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+label.check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; }
+.field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; font-size: 12px; color: var(--muted); }
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge.hata { color: var(--error); }
+.badge.talep { color: var(--success); }
+.badge.gorev { color: var(--info); }
+
+/* Tables become stacked rows in narrow frames (each td carries data-label). */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+th { color: var(--muted); font-size: 12px; font-weight: 500; }
+tbody tr:hover { background: var(--elevated); }
+.table-wrap { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.table-wrap tr:last-child td { border-bottom: 0; }
+@media (max-width: 640px) {
+  .table-wrap thead { display: none; }
+  .table-wrap tr { display: grid; gap: 4px; padding: 12px; border-bottom: 1px solid var(--border); }
+  .table-wrap td { display: flex; justify-content: space-between; gap: 12px; padding: 0; border: 0; }
+  .table-wrap td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 12px; }
+  button, input, select { min-height: 44px; }
+}
+
+dialog { width: min(720px, calc(100% - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 16px 48px rgba(0, 0, 0, .25); }
+dialog::backdrop { background: var(--overlay); }
+
+.empty { display: grid; justify-items: center; gap: 6px; padding: 32px 16px; text-align: center; color: var(--muted); }
+.empty strong { color: var(--text); font-size: 14px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
