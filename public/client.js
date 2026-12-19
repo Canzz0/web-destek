@@ -48,24 +48,28 @@
   host.style.cssText = inline ? 'display:inline-block' : `position:fixed;bottom:20px;${side}:20px;z-index:${zIndex}`;
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>
-    :host { all: initial; }
+    :host { all: initial; color: inherit; }
     * { box-sizing: border-box; }
     .w { --surface: #fff; --border: #e2e4e9; --text: #202228; --muted: #626873; --success: #16794b; --warn: #996000;
       --accent: ${accent}; --on-accent: ${onAccent};
       display: flex; flex-direction: column; align-items: ${side === 'left' ? 'flex-start' : 'flex-end'};
-      font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); }
+      font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .panel { color: var(--text); }
     .w.dark { --surface: #1d1f23; --border: #303238; --text: #f4f4f5; --muted: #a4a8b2; --success: #65d6a0; --warn: #f2b84b; }
     button { font: inherit; font-weight: 600; min-height: 40px; padding: 0 16px; border-radius: 6px; cursor: pointer;
       border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); transition: filter .15s; }
     button:hover { filter: brightness(1.06); }
     button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
     button.secondary { background: transparent; color: var(--text); border-color: var(--border); }
-    .trigger { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
+    /* The trigger has no accent background: in the corner it sits on a neutral surface so it stays
+       visible over any page; inline it is transparent and takes the site's own text colour. */
+    .trigger { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; background: var(--surface);
+      color: var(--text); border-color: var(--border); box-shadow: 0 4px 16px rgba(0,0,0,.12); }
     .trigger svg { width: 18px; height: 18px; }
-    .inline .trigger { box-shadow: none; }
+    .inline .trigger { background: transparent; border-color: transparent; color: inherit; box-shadow: none; padding: 0 8px; }
+    .inline .trigger:hover { filter: none; text-decoration: underline; }
     .trigger.icon-only { width: 44px; height: 44px; padding: 0; justify-content: center; }
     .trigger.icon-only svg { width: 22px; height: 22px; }
-    .inline .panel { position: fixed; bottom: 20px; ${side}: 20px; z-index: ${zIndex}; }
     .panel { width: min(320px, calc(100vw - 40px)); padding: 16px; border: 1px solid var(--border); border-radius: 12px;
       background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.2); display: grid; gap: 12px; }
     .head { display: flex; align-items: center; gap: 8px; font-weight: 600; }
@@ -90,7 +94,7 @@
     `border:2px solid #fff;box-shadow:0 0 0 2px #e11d48;pointer-events:none;z-index:${zIndex};display:none`;
   document.body.appendChild(cursor);
 
-  const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.93 4.93 4.24 4.24M14.83 14.83l4.24 4.24M14.83 9.17l4.24-4.24M4.93 19.07l4.24-4.24"/></svg>';
+  const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>';
 
   function button(label, onClick, secondary) {
     const b = document.createElement('button');
