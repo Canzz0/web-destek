@@ -141,6 +141,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 Sayfa yenilenmeden çalışan sitelerde (Next.js, Angular, React, Vue) sayfa geçişleri de otomatik izlenir.
 
+Buton sağ altta küçük bir **Destek al** düğmesi olarak çıkar; basınca kod ve izin penceresi açılır. Sitenizin CSS'ine dokunmaz, sitenizin CSS'i de onu bozmaz. İsteğe bağlı ayarlar: `data-lang` (`tr`/`en`), `data-theme` (`light`, `dark`, `auto`), `data-accent` (markanızın rengi, örn. `#2563eb`; yazı rengi otomatik seçilir), `data-position` (`right` varsayılan, `left`), `data-z-index` (sitenizde üstte kalması gereken başka bir katman varsa).
+
 ### Gizlilik
 
 - Şifre alanları personele maskeli görünür. Personel şifre alanına yazamaz.

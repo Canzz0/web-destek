@@ -1,5 +1,6 @@
 // Optional attributes on the script tag: data-lang="tr|en" (default: the page's lang),
-// data-theme="light|dark|auto", data-accent="#2563eb".
+// data-theme="light|dark|auto", data-accent="#2563eb", data-position="right|left",
+// data-z-index (default 2147483647).
 (function () {
   const script = document.currentScript;
   const SERVER = new URL(script.src).origin;
@@ -9,10 +10,12 @@
 
   const EN = {
     'Destek al': 'Get support',
-    'Destek kodunuz:': 'Your support code:',
+    'Destek kodunuz': 'Your support code',
+    'Destek ekibi bağlanmak istiyor': 'The support team wants to connect',
+    'Destek ekibi bu sayfayı görmek ve sizin yerinize işlem yapmak istiyor. Şifre alanlarınızı göremez. İstediğiniz an bağlantıyı kesebilirsiniz.':
+      'The support team wants to see this page and act on it for you. They cannot see your password fields. You can disconnect at any time.',
     'Bu kodu destek ekibine söyleyin.': 'Tell this code to the support team.',
     'İptal': 'Cancel',
-    'Destek ekibi bu sayfayı görmek ve sizin yerinize işlem yapmak istiyor.': 'The support team wants to see this page and act on it for you.',
     'İzin ver': 'Allow',
     'Reddet': 'Decline',
     'Destek ekibi bağlı': 'Support team connected',
@@ -23,7 +26,11 @@
   const t = text => (english && EN[text]) || text;
   const theme = script.dataset.theme;
   const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  const accent = /^#[0-9a-f]{6}$/i.test(script.dataset.accent) ? script.dataset.accent : '#2563eb';
+  const accent = /^#[0-9a-f]{6}$/i.test(script.dataset.accent) ? script.dataset.accent : '#e5a32d';
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(accent.slice(i, i + 2), 16));
+  const onAccent = r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#171717' : '#ffffff';
+  const side = script.dataset.position === 'left' ? 'left' : 'right';
+  const zIndex = Number(script.dataset.zIndex) || 2147483647;
 
   let session = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
   let socket = null;
@@ -31,61 +38,116 @@
   let queue = [];
 
   // ---------- UI ----------
-  const widget = document.createElement('div');
-  widget.className = 'rr-block';
-  widget.setAttribute('role', 'region');
-  widget.setAttribute('aria-live', 'polite');
-  widget.setAttribute('aria-label', 'Web Destek');
-  const colors = dark
-    ? { surface: '#1d1f23', border: '#303238', text: '#f4f4f5', muted: '#a4a8b2', success: '#65d6a0', error: '#f47882', warn: '#f2b84b' }
-    : { surface: '#ffffff', border: '#e2e4e9', text: '#202228', muted: '#626873', success: '#16794b', error: '#b42335', warn: '#996000' };
-  widget.style.cssText =
-    'position:fixed;right:20px;bottom:20px;z-index:2147483647;font:14px/1.45 Inter,system-ui,sans-serif;' +
-    `background:${colors.surface};color:${colors.text};border:1px solid ${colors.border};` +
-    'border-radius:12px;padding:12px;box-shadow:0 8px 28px rgba(0,0,0,.18);min-width:220px;max-width:300px;text-align:center';
-  document.body.appendChild(widget);
+  // The widget lives in a shadow root, so the site's CSS and ours never touch each other.
+  const host = document.createElement('div');
+  host.className = 'rr-block';
+  host.style.cssText = `position:fixed;bottom:20px;${side}:20px;z-index:${zIndex}`;
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    :host { all: initial; }
+    * { box-sizing: border-box; }
+    .w { --surface: #fff; --border: #e2e4e9; --text: #202228; --muted: #626873; --success: #16794b; --warn: #996000;
+      --accent: ${accent}; --on-accent: ${onAccent};
+      display: flex; flex-direction: column; align-items: ${side === 'left' ? 'flex-start' : 'flex-end'};
+      font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); }
+    .w.dark { --surface: #1d1f23; --border: #303238; --text: #f4f4f5; --muted: #a4a8b2; --success: #65d6a0; --warn: #f2b84b; }
+    button { font: inherit; font-weight: 600; min-height: 40px; padding: 0 16px; border-radius: 6px; cursor: pointer;
+      border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); transition: filter .15s; }
+    button:hover { filter: brightness(1.06); }
+    button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    button.secondary { background: transparent; color: var(--text); border-color: var(--border); }
+    .trigger { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
+    .trigger svg { width: 18px; height: 18px; }
+    .panel { width: min(320px, calc(100vw - 40px)); padding: 16px; border: 1px solid var(--border); border-radius: 12px;
+      background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.2); display: grid; gap: 12px; }
+    .head { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+    .dot.ok { background: var(--success); }
+    .dot.warn { background: var(--warn); }
+    p { margin: 0; color: var(--muted); font-size: 13px; }
+    .code { font: 700 30px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .3em; text-align: center;
+      padding: 12px 0 12px .3em; border: 1px dashed var(--border); border-radius: 8px; color: var(--text); }
+    .actions { display: flex; gap: 8px; justify-content: flex-end; }
+    @media (max-width: 480px) { button { min-height: 44px; } .actions button { flex: 1; } }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style><div class="w${dark ? ' dark' : ''}"></div>`;
+  const widget = root.querySelector('.w');
+  document.body.appendChild(host);
 
   const cursor = document.createElement('div');
   cursor.className = 'rr-block';
   cursor.style.cssText =
     'position:fixed;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#e11d48;' +
-    'border:2px solid #fff;box-shadow:0 0 0 2px #e11d48;pointer-events:none;z-index:2147483647;display:none';
+    `border:2px solid #fff;box-shadow:0 0 0 2px #e11d48;pointer-events:none;z-index:${zIndex};display:none`;
   document.body.appendChild(cursor);
 
-  // Primary buttons use the site's accent colour; secondary ones are outlined.
+  const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.93 4.93 4.24 4.24M14.83 14.83l4.24 4.24M14.83 9.17l4.24-4.24M4.93 19.07l4.24-4.24"/></svg>';
+
   function button(label, onClick, secondary) {
     const b = document.createElement('button');
+    b.type = 'button';
     b.textContent = t(label);
-    b.style.cssText = 'margin:4px;min-height:36px;padding:0 14px;border-radius:6px;cursor:pointer;font:inherit;font-weight:600;' +
-      (secondary ? `background:transparent;color:${colors.text};border:1px solid ${colors.border}` : `background:${accent};color:#fff;border:1px solid ${accent}`);
+    if (secondary) b.className = 'secondary';
     b.onclick = onClick;
     return b;
   }
 
-  function render(state) {
-    widget.innerHTML = '';
-    const text = document.createElement('div');
-    text.style.marginBottom = '8px';
-    widget.appendChild(text);
+  // Each state: a dot, a title, an optional text/code, and its buttons. The last button gets focus.
+  const STATES = {
+    waiting: () => ({ title: 'Destek kodunuz', code: session.code, text: 'Bu kodu destek ekibine söyleyin.', buttons: [button('İptal', end, true)] }),
+    consent: () => ({
+      title: 'Destek ekibi bağlanmak istiyor',
+      text: 'Destek ekibi bu sayfayı görmek ve sizin yerinize işlem yapmak istiyor. Şifre alanlarınızı göremez. İstediğiniz an bağlantıyı kesebilirsiniz.',
+      buttons: [button('Reddet', end, true), button('İzin ver', allow)],
+    }),
+    connected: () => ({ dot: 'ok', title: 'Destek ekibi bağlı', buttons: [button('Bağlantıyı kes', end, true)] }),
+    reconnecting: () => ({ dot: 'warn', title: 'Bağlantı koptu, yeniden bağlanılıyor…', buttons: [button('Bağlantıyı kes', end, true)] }),
+  };
 
+  let current = null;
+  function render(state) {
+    const hadFocus = root.activeElement !== null;
+    current = state;
+    widget.replaceChildren();
     if (state === 'idle') {
-      widget.appendChild(button('Destek al', start));
-      text.remove();
-    } else if (state === 'waiting') {
-      text.innerHTML = `${t('Destek kodunuz:')}<div style="font:700 28px ui-monospace,Menlo,Consolas,monospace;letter-spacing:6px;margin:6px 0">${session.code}</div><span style="color:${colors.muted};font-size:13px">${t('Bu kodu destek ekibine söyleyin.')}</span>`;
-      widget.appendChild(button('İptal', end, true));
-    } else if (state === 'consent') {
-      text.textContent = t('Destek ekibi bu sayfayı görmek ve sizin yerinize işlem yapmak istiyor.');
-      widget.appendChild(button('Reddet', end, true));
-      widget.appendChild(button('İzin ver', allow));
-    } else if (state === 'connected') {
-      text.innerHTML = `<span style="color:${colors.success}">●</span> ${t('Destek ekibi bağlı')}`;
-      widget.appendChild(button('Bağlantıyı kes', end, true));
-    } else if (state === 'reconnecting') {
-      text.innerHTML = `<span style="color:${colors.warn}">●</span> ${t('Bağlantı koptu, yeniden bağlanılıyor…')}`;
-      widget.appendChild(button('Bağlantıyı kes', end, true));
+      const trigger = button('Destek al', start);
+      trigger.className = 'trigger';
+      trigger.insertAdjacentHTML('afterbegin', ICON);
+      widget.append(trigger);
+      if (hadFocus) trigger.focus();
+      return;
     }
+    const { dot, title, code, text, buttons } = STATES[state]();
+    const panel = document.createElement('div');
+    panel.className = 'panel';
+    panel.setAttribute('role', state === 'consent' ? 'alertdialog' : 'dialog');
+    panel.setAttribute('aria-label', t(title));
+    panel.setAttribute('aria-live', 'polite');
+    const head = document.createElement('div');
+    head.className = 'head';
+    head.innerHTML = `<span class="dot ${dot || ''}"></span>`;
+    head.append(t(title));
+    panel.append(head);
+    if (code) {
+      const box = document.createElement('div');
+      box.className = 'code';
+      box.textContent = code;
+      panel.append(box);
+    }
+    if (text) panel.append(Object.assign(document.createElement('p'), { textContent: t(text) }));
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    actions.append(...buttons);
+    panel.append(actions);
+    widget.append(panel);
+    // Move focus only when the customer was already using the widget, never steal it from the site.
+    if (hadFocus || state === 'consent') buttons.at(-1).focus();
   }
+
+  // Escape cancels a code that is waiting, or declines the permission request.
+  root.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && (current === 'waiting' || current === 'consent')) end();
+  });
 
   // ---------- Server communication ----------
   // Messages wait in the queue while the socket is (re)connecting.
