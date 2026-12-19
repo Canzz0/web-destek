@@ -18,6 +18,9 @@
       'The support team wants to see this page and act on it for you. They cannot see your password fields. You can disconnect at any time.',
     'Bu kodu destek ekibine söyleyin.': 'Tell this code to the support team.',
     'İptal': 'Cancel',
+    'Kopyala': 'Copy',
+    'Kopyalandı': 'Copied',
+    'Kopyalamak için tıklayın': 'Click to copy',
     'İzin ver': 'Allow',
     'Reddet': 'Decline',
     'Destek ekibi bağlı': 'Support team connected',
@@ -42,12 +45,15 @@
   let queue = [];
 
   // ---------- UI ----------
-  // The widget lives in a shadow root, so the site's CSS and ours never touch each other.
-  const host = document.createElement('div');
-  host.className = 'rr-block';
-  host.style.cssText = inline ? 'display:inline-block' : `position:fixed;bottom:20px;${side}:20px;z-index:${zIndex}`;
-  const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>
+  // The widget lives in shadow roots, so the site's CSS and ours never touch each other.
+  // Inline, the button sits where the script tag is and the window opens in its own corner box,
+  // so it stays visible even when the button's part of the page is hidden.
+  function shadowBox(css, place) {
+    const host = document.createElement('div');
+    host.className = 'rr-block';
+    host.style.cssText = css;
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<style>
     :host { all: initial; color: inherit; }
     * { box-sizing: border-box; }
     .w { --surface: #fff; --border: #e2e4e9; --text: #202228; --muted: #626873; --success: #16794b; --warn: #996000;
@@ -77,15 +83,25 @@
     .dot.ok { background: var(--success); }
     .dot.warn { background: var(--warn); }
     p { margin: 0; color: var(--muted); font-size: 13px; }
-    .code { font: 700 30px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .3em; text-align: center;
+    .code-wrap { position: relative; }
+    .code { display: block; width: 100%; background: transparent; font: 700 30px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .3em; text-align: center;
       padding: 12px 0 12px .3em; border: 1px dashed var(--border); border-radius: 8px; color: var(--text); }
+    .code:hover { border-color: var(--muted); filter: none; }
+    .copied { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 4px 8px; border-radius: 6px;
+      background: var(--text); color: var(--surface); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
     .actions { display: flex; gap: 8px; justify-content: flex-end; }
     @media (max-width: 480px) { button { min-height: 44px; } .actions button { flex: 1; } }
     @media (prefers-reduced-motion: reduce) { button { transition: none; } }
   </style><div class="w${dark ? ' dark' : ''}${inline ? ' inline' : ''}" aria-live="polite"></div>`;
-  const widget = root.querySelector('.w');
-  if (inline && script.parentNode !== document.head) script.after(host);
-  else document.body.appendChild(host);
+    place(host);
+    return root;
+  }
+  const corner = `position:fixed;bottom:20px;${side}:20px;z-index:${zIndex}`;
+  const panelRoot = shadowBox(corner, host => document.body.appendChild(host));
+  const triggerRoot = !inline ? panelRoot : shadowBox('display:inline-block', host =>
+    script.parentNode && script.parentNode !== document.head ? script.after(host) : document.body.appendChild(host));
+  const panelBox = panelRoot.querySelector('.w');
+  const triggerBox = triggerRoot.querySelector('.w');
 
   const cursor = document.createElement('div');
   cursor.className = 'rr-block';
@@ -107,7 +123,7 @@
 
   // Each state: a dot, a title, an optional text/code, and its buttons. The last button gets focus.
   const STATES = {
-    waiting: () => ({ title: 'Destek kodunuz', code: session.code, text: 'Bu kodu destek ekibine söyleyin.', buttons: [button('İptal', end, true)] }),
+    waiting: () => ({ title: 'Destek kodunuz', code: session.code, text: 'Bu kodu destek ekibine söyleyin.', buttons: [button('Kopyala', copyCode, true), button('İptal', end, true)] }),
     consent: () => ({
       title: 'Destek ekibi bağlanmak istiyor',
       text: 'Destek ekibi bu sayfayı görmek ve sizin yerinize işlem yapmak istiyor. Şifre alanlarınızı göremez. İstediğiniz an bağlantıyı kesebilirsiniz.',
@@ -119,16 +135,17 @@
 
   let current = null;
   function render(state) {
-    const hadFocus = root.activeElement !== null;
+    const hadFocus = panelRoot.activeElement !== null || triggerRoot.activeElement !== null;
     current = state;
-    widget.replaceChildren();
+    panelBox.replaceChildren();
+    triggerBox.replaceChildren();
     if (state === 'idle') {
       const trigger = button(label, start);
       trigger.className = label ? 'trigger' : 'trigger icon-only';
       // Without text the button still has a name for screen readers and a tooltip.
       if (!label) trigger.setAttribute('aria-label', trigger.title = t('Destek al'));
       trigger.insertAdjacentHTML('afterbegin', ICON);
-      widget.append(trigger);
+      triggerBox.append(trigger);
       if (hadFocus) trigger.focus();
       return;
     }
@@ -143,23 +160,41 @@
     head.append(t(title));
     panel.append(head);
     if (code) {
-      const box = document.createElement('div');
+      const box = button(code, copyCode);
       box.className = 'code';
-      box.textContent = code;
-      panel.append(box);
+      box.title = t('Kopyalamak için tıklayın');
+      const wrap = document.createElement('div');
+      wrap.className = 'code-wrap';
+      wrap.append(box);
+      panel.append(wrap);
     }
     if (text) panel.append(Object.assign(document.createElement('p'), { textContent: t(text) }));
     const actions = document.createElement('div');
     actions.className = 'actions';
     actions.append(...buttons);
     panel.append(actions);
-    widget.append(panel);
+    panelBox.append(panel);
     // Move focus only when the customer was already using the widget, never steal it from the site.
     if (hadFocus || state === 'consent') buttons.at(-1).focus();
   }
 
+  // Copies the code and shows "Kopyalandı" above it for a moment.
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(session.code);
+    } catch {
+      return;
+    }
+    const wrap = panelRoot.querySelector('.code-wrap');
+    if (!wrap || wrap.querySelector('.copied')) return;
+    const note = Object.assign(document.createElement('span'), { className: 'copied', textContent: t('Kopyalandı') });
+    note.setAttribute('role', 'status');
+    wrap.append(note);
+    setTimeout(() => note.remove(), 1500);
+  }
+
   // Escape cancels a code that is waiting, or declines the permission request.
-  root.addEventListener('keydown', e => {
+  panelRoot.addEventListener('keydown', e => {
     if (e.key === 'Escape' && (current === 'waiting' || current === 'consent')) end();
   });
 

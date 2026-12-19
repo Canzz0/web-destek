@@ -194,7 +194,7 @@
           <span>KuzeyNet<small>Fiber internet</small></span>
         </div>
         <h1>Faturanız, hattınız, talebiniz.</h1>
-        <p>Kadıköy devreniz bu panelden yönetilir. Takıldığınız yerde sağ alttan destek alabilirsiniz.</p>
+        <p>Kadıköy devreniz bu panelden yönetilir. Giriş yaptıktan sonra takıldığınız yerde üstteki ekran simgesinden destek alabilirsiniz.</p>
       </div>
       <ul class="facts">
         <li><strong>100 Mbps fiber</strong><span>Devre KN-482910 · Kadıköy</span></li>
@@ -275,12 +275,16 @@
           <p class="eyebrow" id="crumb">Genel bakış</p>
           <h1 id="pageTitle">İyi günler, Deniz</h1>
         </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <!-- Web Destek: icon-only button in the site's own header (data-inline, data-label="") -->
+          <script src="http://localhost:3000/client.js" data-inline data-label=""></script>
         <div class="who">
           <span class="avatar">DK</span>
           <div>
             <strong>Deniz Kaya</strong>
             <small id="custNo">Müşteri 482910</small>
           </div>
+        </div>
         </div>
       </header>
 
@@ -468,7 +472,7 @@
       <section data-view="talep" hidden>
         <form id="ticketForm" class="panel" style="max-width: 760px">
           <h2>Yeni destek talebi</h2>
-          <p class="lede muted" style="margin: 8px 0 4px">Kayıt açılır, ekip mesai içinde döner. Canlı yardım için sağ alttaki Destek al yeterlidir.</p>
+          <p class="lede muted" style="margin: 8px 0 4px">Kayıt açılır, ekip mesai içinde döner. Canlı yardım için üstteki ekran simgesine basmanız yeterlidir.</p>
           <div class="two">
             <label>Kategori
               <select id="kategori" name="kategori" required>
@@ -647,6 +651,5 @@
       });
     })();
   </script>
-  <script src="http://localhost:3000/client.js"></script>
 </body>
 </html>
