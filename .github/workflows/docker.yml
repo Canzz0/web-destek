@@ -1,8 +1,10 @@
-# Her main güncellemesinde imajı derleyip ghcr.io/canzz0/web-destek:latest olarak yayınlar.
+# Her değişiklikte testleri üç veritabanında çalıştırır.
+# main güncellemelerinde testler geçerse imajı derleyip ghcr.io/canzz0/web-destek:latest olarak yayınlar.
 name: Docker imajı
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -10,7 +12,48 @@ permissions:
   packages: write
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: postgres
+            image: postgres:17-alpine
+            port: 5432
+            env: '{"POSTGRES_PASSWORD":"test","POSTGRES_DB":"webdestek"}'
+            options: --health-cmd "pg_isready" --health-interval 2s --health-retries 30
+          - db: mysql
+            image: mysql:8.4
+            port: 3306
+            env: '{"MYSQL_ROOT_PASSWORD":"test","MYSQL_DATABASE":"webdestek"}'
+            options: --health-cmd "mysqladmin ping -ptest" --health-interval 2s --health-retries 60
+          - db: mssql
+            image: mcr.microsoft.com/mssql/server:2022-latest
+            port: 1433
+            env: '{"ACCEPT_EULA":"Y","MSSQL_SA_PASSWORD":"Test_12345"}'
+            options: --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Test_12345 -Q 'SELECT 1'" --health-interval 3s --health-retries 60
+    services:
+      db:
+        image: ${{ matrix.image }}
+        env: ${{ fromJSON(matrix.env) }}
+        ports:
+          - ${{ matrix.port }}:${{ matrix.port }}
+        options: ${{ matrix.options }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+        env:
+          TEST_DB: ${{ matrix.db }}
+
   build:
+    needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

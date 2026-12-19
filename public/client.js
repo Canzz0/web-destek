@@ -1,8 +1,29 @@
+// Optional attributes on the script tag: data-lang="tr|en" (default: the page's lang),
+// data-theme="light|dark|auto", data-accent="#2563eb".
 (function () {
-  const SERVER = new URL(document.currentScript.src).origin;
+  const script = document.currentScript;
+  const SERVER = new URL(script.src).origin;
   const RRWEB_URL = SERVER + '/rrweb.min.js';
   const SOCKET_URL = SERVER.replace(/^http/, 'ws') + '/ws';
   const STORAGE_KEY = 'web-destek';
+
+  const EN = {
+    'Destek al': 'Get support',
+    'Destek kodunuz:': 'Your support code:',
+    'Bu kodu destek ekibine söyleyin.': 'Tell this code to the support team.',
+    'İptal': 'Cancel',
+    'Destek ekibi bu sayfayı görmek ve sizin yerinize işlem yapmak istiyor.': 'The support team wants to see this page and act on it for you.',
+    'İzin ver': 'Allow',
+    'Reddet': 'Decline',
+    'Destek ekibi bağlı': 'Support team connected',
+    'Bağlantıyı kes': 'Disconnect',
+    'Bağlantı koptu, yeniden bağlanılıyor…': 'Connection lost, reconnecting…',
+  };
+  const english = (script.dataset.lang || document.documentElement.lang || 'tr').startsWith('en');
+  const t = text => (english && EN[text]) || text;
+  const theme = script.dataset.theme;
+  const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const accent = /^#[0-9a-f]{6}$/i.test(script.dataset.accent) ? script.dataset.accent : '#2563eb';
 
   let session = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
   let socket = null;
@@ -14,7 +35,8 @@
   widget.className = 'rr-block';
   widget.style.cssText =
     'position:fixed;right:20px;bottom:20px;z-index:2147483647;font:14px system-ui,sans-serif;' +
-    'background:#fff;color:#111;border:1px solid #ddd;border-radius:12px;padding:14px;' +
+    (dark ? 'background:#181b21;color:#f3efe6;border:1px solid #2c313b;' : 'background:#fff;color:#111;border:1px solid #ddd;') +
+    'border-radius:12px;padding:14px;' +
     'box-shadow:0 6px 24px rgba(0,0,0,.15);min-width:220px;text-align:center';
   document.body.appendChild(widget);
 
@@ -25,9 +47,9 @@
     'border:2px solid #fff;box-shadow:0 0 0 2px #e11d48;pointer-events:none;z-index:2147483647;display:none';
   document.body.appendChild(cursor);
 
-  function button(label, onClick, color = '#2563eb') {
+  function button(label, onClick, color = accent) {
     const b = document.createElement('button');
-    b.textContent = label;
+    b.textContent = t(label);
     b.style.cssText = `margin:4px;padding:8px 14px;border:0;border-radius:8px;background:${color};color:#fff;cursor:pointer;font:inherit`;
     b.onclick = onClick;
     return b;
@@ -43,17 +65,17 @@
       widget.appendChild(button('Destek al', start));
       text.remove();
     } else if (state === 'waiting') {
-      text.innerHTML = `Destek kodunuz:<div style="font-size:28px;font-weight:700;letter-spacing:4px;margin:6px 0">${session.code}</div>Bu kodu destek ekibine söyleyin.`;
+      text.innerHTML = `${t('Destek kodunuz:')}<div style="font-size:28px;font-weight:700;letter-spacing:4px;margin:6px 0">${session.code}</div>${t('Bu kodu destek ekibine söyleyin.')}`;
       widget.appendChild(button('İptal', end, '#6b7280'));
     } else if (state === 'consent') {
-      text.textContent = 'Destek ekibi bu sayfayı görmek ve sizin yerinize işlem yapmak istiyor.';
+      text.textContent = t('Destek ekibi bu sayfayı görmek ve sizin yerinize işlem yapmak istiyor.');
       widget.appendChild(button('İzin ver', allow, '#16a34a'));
       widget.appendChild(button('Reddet', end, '#dc2626'));
     } else if (state === 'connected') {
-      text.innerHTML = '<span style="color:#16a34a">●</span> Destek ekibi bağlı';
+      text.innerHTML = `<span style="color:#16a34a">●</span> ${t('Destek ekibi bağlı')}`;
       widget.appendChild(button('Bağlantıyı kes', end, '#dc2626'));
     } else if (state === 'reconnecting') {
-      text.innerHTML = '<span style="color:#d97706">●</span> Bağlantı koptu, yeniden bağlanılıyor…';
+      text.innerHTML = `<span style="color:#d97706">●</span> ${t('Bağlantı koptu, yeniden bağlanılıyor…')}`;
       widget.appendChild(button('Bağlantıyı kes', end, '#dc2626'));
     }
   }

@@ -1,0 +1,36 @@
+/* Colours shared by the board and the live support panel. ui.js sets data-theme="light" and --accent. */
+:root {
+  --bg: #101114;
+  --panel: #181b21;
+  --side: #14171c;
+  --field: #0e1014;
+  --chip: #22262e;
+  --stage: #0c0d10;
+  --line: #2c313b;
+  --text: #f3efe6;
+  --muted: #a39e93;
+  --accent: #e4b15a;
+  --ink: #1a1408;
+  --danger: #e15b4a;
+  --danger-text: #ffb4aa;
+  --ok: #8fd6ae;
+  --hata-bg: #4a2420;
+  --talep-bg: #213a2e;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --side: #ffffff;
+  --field: #ffffff;
+  --chip: #eceef2;
+  --stage: #e6e8ec;
+  --line: #d8dce2;
+  --text: #1a1d22;
+  --muted: #606873;
+  --danger-text: #b42318;
+  --ok: #1f7a4d;
+  --hata-bg: #fde3df;
+  --talep-bg: #dcf3e6;
+  color-scheme: light;
+}

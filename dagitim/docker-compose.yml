@@ -1,5 +1,11 @@
 # Web Destek kurulumu: bu dosyayı bir klasöre koyup `docker compose up -d` çalıştırın.
-# Sonra `docker compose logs` çıktısındaki kurulum linkini tarayıcıda açın.
+# Sonra `docker compose logs web-destek` çıktısındaki kurulum linkini tarayıcıda açın.
+#
+# Önce aynı klasöre veritabanı şifresini içeren bir .env dosyası koyun (zorunlu):
+#   POSTGRES_PASSWORD=uzun-rastgele-bir-sifre
+#
+# Kendi PostgreSQL, MySQL veya MSSQL sunucunuzu kullanmak için postgres ve yedek servislerini,
+# web-destek altındaki environment ve depends_on bölümlerini silin. Sihirbaz veritabanını sorar.
 services:
   web-destek:
     image: ghcr.io/canzz0/web-destek:latest
@@ -7,4 +13,49 @@ services:
       - "3000:3000"
     volumes:
       - ./data:/data
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_USER: webdestek
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?.env dosyasina POSTGRES_PASSWORD yazin}
+      DB_NAME: webdestek
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Port dışarı açılmaz; sadece web-destek erişir.
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: webdestek
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env dosyasina POSTGRES_PASSWORD yazin}
+      POSTGRES_DB: webdestek
+    volumes:
+      - ./postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U webdestek
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+
+  # Her gün bir yedek alır (./yedek klasörüne), 7 günden eskileri siler.
+  yedek:
+    image: postgres:17-alpine
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?.env dosyasina POSTGRES_PASSWORD yazin}
+    volumes:
+      - ./yedek:/yedek
+    entrypoint:
+      - sh
+      - -c
+      - |
+        while true; do
+          pg_dump -h postgres -U webdestek webdestek | gzip > /yedek/webdestek-$$(date +%F).sql.gz
+          find /yedek -name '*.sql.gz' -mtime +7 -delete
+          sleep 86400
+        done
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped

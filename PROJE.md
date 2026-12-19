@@ -2,6 +2,8 @@
 
 AnyDesk mantığının web hali, ancak **sadece kurulduğu sitenin içinde** çalışır. Müşteri sitede "Destek al" butonuna basar, 6 haneli bir kod alır. Destek personeli bu kodu panele girer, müşterinin o anki sayfasını canlı görür ve müşterinin yerine tıklama, yazma, kaydırma ve sayfa değiştirme işlemlerini yapar.
 
+Bunun üstünde Trello benzeri bir **iş takip panosu** vardır (Yeni, Yapılıyor, Bekliyor, Çözüldü). Kartları personel açar ya da firmanın backend'i hataları `POST /api/cards` ile gönderir; aynı hata tek kartta toplanır. Personel karttan müşterinin ekranına bağlanır, oturum o karta kaydedilir. Veriler firmanın seçtiği veritabanında (PostgreSQL, MySQL, MSSQL) durur. Ürün gereksinimleri: `prd.md`.
+
 ## Yayınlama (bizim için)
 
 1. Kod özel (private) GitHub reposunda durur: `canzz0/web-destek`.
@@ -80,32 +82,58 @@ Destek paneli (firmanın yönetim paneli içinde panel.js → panel.html + rrweb
 
 | Dosya | Görev |
 |---|---|
-| `server.js` | HTTP + WebSocket sunucu. Oturum/kod yönetimi, personel token'ları, mesaj aktarma, origin kontrolü, statik dosya ve rrweb servisi. |
+| `server.js` | HTTP + WebSocket sunucu. Ayarlar, kurulum, API uçları, oturum/kod yönetimi, personel token'ları, mesaj aktarma, origin kontrolü, statik dosya ve rrweb servisi. |
+| `db.js` | TypeORM bağlantısı ve tablolar (`EntitySchema`). Açılışta seçilen veritabanının migration'larını çalıştırır; `synchronize` kapalı. |
+| `migrations/` | Her veritabanı (`postgres`, `mysql`, `mssql`) için ayrı, elle yazılmış migration'lar. Yeni migration `db.js`'teki listeye de eklenir. |
+| `board.js` | Pano kuralları: personel, kartlar, yorumlar, hataların gruplanması (`ingest`). |
+| `sessions.js` | Oturum kaydı: süren oturumun adımları `data/oturumlar` altında JSON Lines dosyasına yazılır, bitince depoya gider ve veritabanına tek satır yazılır. |
+| `storage.js` | Detay dosyalarının deposu: S3 uyumlu (AWS, R2, MinIO) ya da yerel disk; okuma süreli bağlantıyla. |
+| `public/pano.html` | İş takip panosu: kartlar, kart detayı, oturumlar ve personel sekmeleri. |
+| `public/ui.js`, `public/ui.css` | Pano ve canlı destek ekranının ortak dil (TR/EN sözlüğü, `t()`), tema (açık/koyu, ana renk) ve iframe yüksekliği bildirimi. Ayarlar URL hash'inden gelir. |
+| `test/` | `npm test` (Node'un kendi test aracı). Gerçek veritabanına karşı çalışır: `TEST_DB=postgres|mysql|mssql`, bağlantı `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`. `S3_ENDPOINT` ve `S3_BUCKET` verilirse S3 testi de çalışır. |
 | `public/client.js` | Firmanın sitesine eklenen script. Widget, kod alma, izin, rrweb kaydı, komutları uygulama, sayfa değişiminde oturumu sürdürme. |
-| `public/panel.js` | Firmanın yönetim paneline eklenen script. Destek panelini iframe olarak gömer, token'ı URL hash'iyle geçirir (sunucuya gitmez). |
+| `public/panel.js` | Firmanın yönetim paneline eklenen script. Panoyu (`data-view="pano"`) ya da sadece destek panelini iframe olarak gömer; token'ı ve `data-lang`, `data-theme`, `data-accent` ayarlarını URL hash'iyle geçirir (sunucuya gitmez). `data-height` yoksa iframe'i sayfanın yüksekliğine göre ayarlar. |
 | `public/panel.html` | Destek paneli. Kod girişi, canlı görüntü, uzaktan kontrol, hızlı sayfa geçişleri. |
 | `public/kurulum.html` | İlk kurulum sihirbazı ve entegrasyon rehberi (sunucunun ana adresi). |
-| `Dockerfile` | İki aşamalı derleme: kod esbuild ile tek dosyaya paketlenip küçültülür, imajda sadece `server.js`, `public/` ve rrweb dosyaları kalır. |
-| `docker-compose.yml` | Bizim için: kaynaktan derleyip çalıştırır (`build: .`). |
-| `dagitim/docker-compose.yml` | Firmaya verilen tek dosya: hazır imajı çeker (`image: ghcr.io/canzz0/web-destek:latest`). |
-| `.github/workflows/docker.yml` | `main`'e her gönderimde imajı (amd64 + arm64) derleyip ghcr.io'ya yayınlar. |
+| `Dockerfile` | İki aşamalı derleme: kod esbuild ile tek dosyaya paketlenip küçültülür, imajda sadece `server.js` (veritabanı sürücüleri dahil), `public/` ve rrweb dosyaları kalır. |
+| `docker-compose.yml` | Bizim için: kaynaktan derleyip çalıştırır (`build: .`), yanında Postgres (geliştirme için port açık). |
+| `dagitim/docker-compose.yml` | Firmaya verilen tek dosya: hazır imaj, Postgres (port dışarı kapalı) ve günlük `pg_dump` yedeği. |
+| `.github/workflows/docker.yml` | Her değişiklikte testleri üç veritabanında çalıştırır; `main`'de testler geçerse imajı (amd64 + arm64) derleyip ghcr.io'ya yayınlar. |
 | `ornek-firma/` | Örnek firma: `demo.html` (KuzeyNet müşteri sitesi), `personel.html` (gömülü panel), `server.js` (token alan backend; destek sunucusunu da başlatır). |
-| `package.json` | Bağımlılıklar: `ws`, `rrweb@1.1.3`. `npm start` → destek sunucusu, `npm run demo` → destek sunucusu + örnek firma. |
+| `package.json` | Bağımlılıklar: `ws`, `rrweb@1.1.3`, `typeorm`, `pg`, `mysql2`, `mssql`, `@aws-sdk/client-s3`. `npm start` → destek sunucusu, `npm run demo` → destek sunucusu + örnek firma, `npm test` → testler. |
 
-Ortam değişkenleri (isteğe bağlı, sihirbaz yerine): `PORT` (varsayılan `3000`), `STAFF_SECRET` (verilirse sihirbaz atlanır), `ALLOWED_ORIGINS` (virgülle ayrılmış; boşsa her site kullanabilir, sadece geliştirme için), `DATA_DIR` (ayar klasörü, Docker'da `/data`).
+Ortam değişkenleri (isteğe bağlı, sihirbaz yerine): `PORT` (varsayılan `3000`), `STAFF_SECRET` (verilirse sihirbaz atlanır), `ALLOWED_ORIGINS` (virgülle ayrılmış; boşsa her site kullanabilir, sadece geliştirme için), `DATA_DIR` (ayar klasörü, Docker'da `/data`), `DB_TYPE`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` (verilirse sihirbaz veritabanını sormaz), `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` (verilirse sihirbaz depoyu sormaz). Kurulum, `STAFF_SECRET` ve veritabanı birlikte bilindiğinde tamamlanmış sayılır.
 
-**Yerelde deneme (tek komut):** `npm install` ve `npm run demo`. Müşteri sitesi `http://localhost:4000/demo.html`, personel paneli `http://localhost:4000/personel` (token otomatik alınır). `http://localhost:3000` destek sunucusunun kendisidir, ana sayfası entegrasyon rehberidir. Panel token olmadan doğrudan açılmaz.
+Sürücü boyutu: üç veritabanı sürücüsü de esbuild paketinin içindedir (küçültülmüş hâlde `pg` ~85 KB, `mysql2` ~1,1 MB, `mssql` ~1,5 MB). TypeORM sürücüleri dinamik `require` ile yüklediği için `db.js` onları açıkça `require` edip `driver` seçeneğiyle verir.
+
+**Yerelde deneme:** `npm install`, `docker compose up -d postgres` ve `npm run demo`. Müşteri sitesi `http://localhost:4000/demo.html`, personel sayfası (pano) `http://localhost:4000/personel` (token otomatik alınır). `http://localhost:3000` destek sunucusunun kendisidir, ana sayfası entegrasyon rehberidir. Panel token olmadan doğrudan açılmaz.
 
 ## API
 
 | Uç nokta | Kim | Açıklama |
 |---|---|---|
 | `POST /api/session` | Müşteri | Yeni kod ve gizli `key` döner: `{ code, key }` |
-| `POST /api/staff-token` | Firmanın backend'i | `{ secret, staff }` → `{ token, expiresIn }`. Token 8 saat geçerli. Tarayıcıdan çağrılmamalı. |
-| `POST /api/join` | Personel | `{ code, token }`. Kod tek kullanımlıktır. Oturum bu token'a bağlanır, başka personel aynı oturuma giremez. |
+| `GET /api/setup`, `POST /api/setup` | Kurulum sihirbazı | Durum; ilk kurulum (`code`, `allowedOrigins`, `db`, `storage`). |
+| `POST /api/staff-token` | Firmanın backend'i | Eski yöntem: `{ secret, staff, name?, expiresIn? }` → `{ token, expiresIn }`. Token en fazla 8 saat geçerli, bellekte tutulur. Personeli `staff` tablosuna ekler/günceller. Tarayıcıdan çağrılmamalı. Önerilen yöntem: firmanın backend'i token'ı kendisi JWT olarak (HS256, anahtar `STAFF_SECRET`) imzalar: `{ staff, name?, exp }`, `exp` en fazla 8 saat sonrası. Sunucu imzayı doğrular, personeli ilk kullanımda kaydeder; yeniden başlatmadan etkilenmez. |
+| `POST /api/join` | Personel | `{ code, token, cardId? }`. Kod tek kullanımlıktır. Oturum bu token'a bağlanır, başka personel aynı oturuma giremez. `cardId` verilirse oturum o karta kaydedilir. |
+| `GET /api/board` | Personel | Açık kartlar, son 30 günde çözülenler, personel listesi ve `me`. |
+| `POST /api/cards` | Personel / firmanın backend'i | Token ile: `{ title, description?, customerInfo?, kind? }` kart açar. `secret` ile: `{ title, message?, kind?, source?, fingerprint?, details?, customer? }` → `{ id, created, occurrenceCount }`; aynı fingerprint tek kartta sayılır, çözülmüş kart yeniden açılır. |
+| `GET /api/cards/:id` | Personel | Kart, yorumlar ve bağlı oturumlar. |
+| `PATCH /api/cards/:id` | Personel | `title`, `description`, `customerInfo`, `assigneeId`, `status`, `position`. |
+| `POST /api/cards/:id/comments` | Personel | `{ body }`. |
+| `PATCH /api/staff` | Personel | `{ id, active }`: personeli aktif/pasif yapar. |
+| `GET /api/sessions` | Personel | Oturum listesi; `staffId`, `cardId`, `from`, `to` süzgeçleri. |
+| `GET /api/sessions/:id/detail` | Personel | Detay dosyası için 15 dakikalık bağlantı: `{ url }`. |
+| `GET /api/detail-file` | Bağlantıyı alan | Yerel diskteki detay dosyası (imzalı, süreli). |
 | `WS /ws` | İki taraf | İlk mesaj `{ type: 'auth', code, key }` (müşteri) veya `{ type: 'auth', code, token }` (personel). Personel ancak join'den sonra bağlanabilir. Sonraki mesajlar karşı tarafa iletilir. `{ type: 'end' }` oturumu iki taraf için de bitirir. |
 
-Kullanılmayan kodlar 5 dakika sonra silinir.
+Personel uçları token'ı `Authorization: Bearer <token>` başlığında ya da gövdede `token` olarak alır; URL'de almaz. Kullanılmayan kodlar 5 dakika sonra silinir.
+
+## Veritabanı
+
+Tablolar: `staff` (id, name, active, first/last_seen_at), `cards` (başlık, açıklama, durum, sıra, tür `gorev|hata|talep`, kaynak `elle|api|glitchback`, fingerprint, tekrar sayısı, ilk/son görülme, son detay, müşteri bilgisi, atanan, açan, zamanlar), `card_comments`, `support_sessions` (oturum başına tek satır: kod, kart, personel, müşteri bilgisi, başlangıç/bitiş, süre, bitiren `staff|customer|yarim`, detay dosyasının anahtarı). Detay bağlantısı saklanmaz, her açılışta yeniden üretilir.
+
+Tablo değişikliği her zaman yeni bir migration ile yapılır, üç veritabanı için ayrı ayrı yazılır ve `db.js`'teki listeye eklenir. MSSQL'de metin alanları `nvarchar`, fingerprint tekil indeksi filtrelidir (birden fazla NULL için).
 
 ## Mesaj tipleri
 
@@ -126,19 +154,18 @@ Kullanılmayan kodlar 5 dakika sonra silinir.
 
 Aynı rol için yeni bir bağlantı gelirse (sayfa değişimi, yeni sekme) eskisi `4000` koduyla kapatılır ve o taraf yeniden bağlanmaya çalışmaz.
 
-## Denetim kaydı (audit.log)
+## Denetim kaydı
 
-Her olay `data/audit.log` dosyasına bir JSON satırı olarak eklenir (Docker'da `./data` kalıcıdır):
+Eskiden her şey `data/audit.log` dosyasına yazılıyordu; artık yazılmıyor. Her oturum `support_sessions` tablosunda tek satırdır. Adım adım detay, oturum sürerken `data/oturumlar/<kod>-<zaman>.jsonl` dosyasına yazılır; oturum bitince S3 uyumlu depoya (ya da `data/detaylar`) `oturumlar/<tarih>/…` anahtarıyla yüklenir ve yerel dosya silinir. Sunucu oturum sırasında kapanırsa açılışta kalan dosyalar yüklenir ve oturum `yarim` olarak kapanır.
 
 ```
-{"time":"2026-12-16T20:43:36.222Z","event":"staff-token","staff":"ayse.yilmaz"}
-{"time":"2026-12-16T20:43:36.754Z","event":"session-joined","code":"108757","staff":"ayse.yilmaz"}
-{"time":"2026-12-16T20:43:52.003Z","event":"session-ended","code":"108757","staff":"ayse.yilmaz","endedBy":"staff","durationSec":15}
+{"time":"2026-12-16T20:43:36.754Z","event":"session-joined","code":"108757","staff":"ayse.yilmaz","cardId":42,"customerInfo":"Ali, 4821"}
+{"time":"…","event":"consent","url":"…","title":"…"}
+{"time":"2026-12-16T20:43:52.003Z","event":"session-ended","endedBy":"staff"}
 ```
 
-- `staff-token`: firmanın backend'i bir personel için token aldı. `staff` alanı token isteğinde gönderilen değerdir.
-- `session-joined`: personel bir müşterinin koduyla bağlandı.
-- `session-ended`: oturum bitti. `endedBy`: `staff` veya `customer`. Bağlantısız biten (süresi dolan) kodlar yazılmaz.
+- `session-joined`: ilk satır; oturumun kime ait olduğunu taşır (çökmeden sonra da kaydedilebilsin diye).
+- `session-ended`: son satır. `endedBy`: `staff`, `customer` veya `yarim`. Bağlantısız biten (süresi dolan) kodlar yazılmaz.
 - `consent`: müşteri izin verdi.
 - `page`: müşterinin ekranında açılan her sayfa (`url`, `title`).
 - `click`: personelin tıkladığı eleman. `target`: `tag`, `id`, `name`, `type`, `label`, `text`, `href`.
@@ -148,14 +175,14 @@ Her olay `data/audit.log` dosyasına bir JSON satırı olarak eklenir (Docker'da
 Örnek işlem satırı:
 
 ```
-{"time":"…","event":"input","code":"810961","staff":"ayse.yilmaz","url":"https://firma.com/giris","title":"Giriş","target":{"tag":"input","name":"musteri","type":"text","label":"Müşteri numarası"},"value":"482910"}
+{"time":"…","event":"input","url":"https://firma.com/giris","title":"Giriş","target":{"tag":"input","name":"musteri","type":"text","label":"Müşteri numarası"},"value":"482910"}
 ```
 
 Bu satırlar ileride destek işini bir yapay zeka ajanına öğretmek/devretmek için kullanılabilecek şekilde tutulur: her adımda sayfa, hedef elemanın tarifi ve değer var.
 
 **Gizlilik:** Şifre alanlarına personel zaten yazamaz. Kart numarası gibi alanlar (`autocomplete="cc-…"`), 10 ve üzeri rakamlı değerler (kart, TC kimlik no, telefon) ve `data-destek-gizle` işaretli alanlar `"[gizli]"` olarak yazılır. Müşterinin kendi yazdıkları kaydedilmez. Bu işlem satırlarını müşterinin tarayıcısı (`client.js`) gönderir.
 
-Okumak için: `docker compose exec web-destek cat /data/audit.log` ya da sunucudaki `data/audit.log` dosyası.
+Okumak için: panodaki **Oturumlar** sekmesinde ya da kartta **Detay**.
 
 ## Güvenlik kuralları
 
@@ -199,8 +226,8 @@ Okumak için: `docker compose exec web-destek cat /data/audit.log` ya da sunucud
 
 ## Bilinen eksikler (demo kapsamı dışı)
 
-- Oturumlar bellekte tutuluyor, sunucu yeniden başlarsa düşer.
-- Personel token'ları da bellekte tutuluyor, sunucu yeniden başlarsa panelin yenilenmesi gerekir.
+- Canlı oturumlar bellekte tutuluyor, sunucu yeniden başlarsa düşer (kaydı `yarim` olarak kalır).
+- `/api/staff-token` ile alınan personel token'ları bellekte tutuluyor, sunucu yeniden başlarsa panelin yenilenmesi gerekir. JWT token'lar bundan etkilenmez.
 - `panel.html` her siteye iframe olarak gömülebilir (`frame-ancestors` kısıtı yok). Token olmadan çalışmadığı için risk düşük.
 - Sadece sayfanın ana kaydırması aktarılıyor. Sayfa içindeki ayrı kaydırılan alanlar aktarılmıyor.
 - Bağlantı bilgisi müşteri tarafında `sessionStorage`'da tutuluyor. Girişte tarayıcı hafızasını temizleyen siteler veya farklı alt alan adına yönlendirme olursa oturum kopar.
@@ -222,11 +249,12 @@ Okumak için: `docker compose exec web-destek cat /data/audit.log` ya da sunucud
 **2. Kimlik ve yetki**
 - [x] Personel hesapları: firmanın kendi sistemine bırakıldı, panel firmanın backend'inden alınan token ile açılıyor.
 - [x] Şifreyi URL'den çıkar, kısa ömürlü token kullan.
-- [x] Denetim izi: kim, ne zaman, hangi oturuma bağlandı, ne zaman bitti (`data/audit.log`).
+- [x] Denetim izi: kim, ne zaman, hangi oturuma bağlandı, ne zaman bitti (veritabanı + detay dosyaları).
 - [x] Denetim izine müşterinin iznini ve personelin işlemlerini (tıklama, yazma, sayfa geçişi) ekle.
 
 **3. Ürün özellikleri**
-- [ ] Bekleyen destek talepleri listesi (kod söylemeden "Destek bekleyenler" kuyruğu).
+- [x] İş takip panosu: kartlar, atama, yorum, hata kartlarının gruplanması, karttan bağlanma.
+- [ ] Glitchback entegrasyonu (hatalar ve müşteri talepleri kart olarak gelir).
 - [ ] Yazılı sohbet, isteğe bağlı sesli görüşme (WebRTC).
 - [ ] Personel için "sadece izle" ve "kontrol et" modları. Müşteri kontrolü ayrıca onaylasın.
 - [ ] İç kaydırma alanları, `contenteditable`, sürükle-bırak desteği.

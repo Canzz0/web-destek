@@ -3,11 +3,12 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY server.js ./
+COPY *.js ./
+COPY migrations ./migrations
 COPY public ./public
 RUN npx esbuild server.js --bundle --minify --platform=node --external:bufferutil --external:utf-8-validate --outfile=dist/server.js \
- && npx esbuild public/client.js public/panel.js --minify --outdir=dist/public \
- && cp public/*.html dist/public/ \
+ && npx esbuild public/client.js public/panel.js public/ui.js --minify --outdir=dist/public \
+ && cp public/*.html public/*.css dist/public/ \
  && mkdir -p dist/node_modules/rrweb/dist \
  && cp node_modules/rrweb/dist/rrweb.min.js node_modules/rrweb/dist/rrweb.min.css dist/node_modules/rrweb/dist/
 

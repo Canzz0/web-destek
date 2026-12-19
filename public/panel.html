@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/ui.css">
+  <script src="/ui.js"></script>
   <title>Destek Masası</title>
   <link rel="stylesheet" href="/rrweb.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -10,17 +12,6 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="/rrweb.min.js"></script>
   <style>
-    :root {
-      --bg: #101114;
-      --panel: #181b21;
-      --line: #2c313b;
-      --text: #f3efe6;
-      --muted: #a39e93;
-      --accent: #e4b15a;
-      --ink: #1a1408;
-      --danger: #e15b4a;
-      --ok: #8fd6ae;
-    }
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -37,7 +28,7 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
-      background: #14171c;
+      background: var(--side);
     }
     .brand small { display: block; color: var(--muted); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
     .brand strong { font-size: 22px; font-weight: 600; }
@@ -48,7 +39,7 @@
       padding: 10px 12px;
       border-radius: 8px;
       border: 1px solid var(--line);
-      background: #0e1014;
+      background: var(--field);
       color: var(--text);
     }
     #code { font-family: "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .28em; font-size: 18px; }
@@ -62,15 +53,15 @@
       cursor: pointer;
     }
     button:disabled { opacity: .45; cursor: default; }
-    button.danger { background: transparent; color: #ffd0c8; border: 1px solid #6e342c; }
-    button.ghost { background: #22262e; color: var(--text); }
+    button.danger { background: transparent; color: var(--danger-text); border: 1px solid var(--danger); }
+    button.ghost { background: var(--chip); color: var(--text); }
     .help { margin: 0; color: var(--muted); font-size: 13px; }
     .help ol { margin: 8px 0 0; padding-left: 18px; }
     .session {
       border: 1px solid var(--line);
       border-radius: 12px;
       padding: 12px;
-      background: #101318;
+      background: var(--field);
     }
     .session span { color: var(--muted); font-size: 12px; }
     #sessionCode { display: block; margin-top: 4px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 26px; letter-spacing: .18em; }
@@ -85,11 +76,11 @@
     }
     .toolbar input { width: 240px; }
     .jumps { display: flex; flex-wrap: wrap; gap: 6px; }
-    .jumps button { background: #22262e; color: var(--text); padding: 8px 10px; }
+    .jumps button { background: var(--chip); color: var(--text); padding: 8px 10px; }
     #status { margin-left: auto; color: var(--muted); }
     #status.ok { color: var(--ok); }
-    #status.bad { color: #ffb4aa; }
-    .stage { flex: 1; position: relative; min-height: 0; background: #0c0d10; }
+    #status.bad { color: var(--danger-text); }
+    .stage { flex: 1; position: relative; min-height: 0; background: var(--stage); }
     #screen { position: absolute; inset: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
     #screen .replayer-wrapper { transform-origin: center center; background: #fff; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
     #empty {
@@ -117,6 +108,8 @@
       <small>Web Destek</small>
       <strong>Destek masası</strong>
     </div>
+    <button id="boardBtn" class="ghost hidden" type="button">← Panoya dön</button>
+    <p id="cardInfo" class="help hidden"></p>
 
     <div id="login">
       <form id="joinForm" style="display:grid;gap:10px">
@@ -169,14 +162,16 @@
     const params = new URLSearchParams(location.hash.slice(1));
     const token = params.get('token');
     const links = JSON.parse(params.get('links') || '{}');
+    // Opened from a card on the board: the session is recorded on that card.
+    const cardId = params.get('cardId');
     let code, socket, replayer;
     let editingId = null; // field the admin is typing in right now
 
     function setStatus(text) {
       const el = $('status');
-      el.textContent = text;
+      el.textContent = t(text);
       el.classList.toggle('bad', /yanlış|geçersiz|hata|koptu|doldu|açılamaz/i.test(text));
-      el.classList.toggle('ok', text.startsWith('Bağlı'));
+      el.classList.toggle('ok', text.startsWith('Bağlı —'));
     }
 
     function setLive(on) {
@@ -228,7 +223,7 @@
         const res = await fetch('/api/join', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code, token }),
+          body: JSON.stringify({ code, token, cardId }),
         });
         if (!res.ok) return setStatus((await res.json()).error || 'Bağlanılamadı');
         $('sessionCode').textContent = code;
@@ -262,6 +257,20 @@
       $('jumps').appendChild(btn);
     }
     if (!token) setStatus('Bu panel doğrudan açılmaz, personel sayfasının içinden açılır');
+    if (params.get('from') === 'pano') {
+      $('boardBtn').classList.remove('hidden');
+      $('boardBtn').onclick = () => {
+        if (socket) send({ type: 'end' });
+        const hash = new URLSearchParams(params);
+        hash.delete('from');
+        hash.delete('cardId');
+        location.href = `/pano.html#${hash}`;
+      };
+    }
+    if (cardId) {
+      $('cardInfo').textContent = t('Bu oturum #{id} numaralı karta kaydedilecek.', { id: cardId });
+      $('cardInfo').classList.remove('hidden');
+    }
 
     function finish(text) {
       const current = socket;
